@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>毛玻璃懸浮控制列 × 流體分形背景</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #eef4f5;
+    --dim: #a9bcc4;
+    --glass: rgba(8, 14, 32, 0.55);
+    --line: rgba(255, 255, 255, 0.14);
+    --accent: #f2a07b;
+    --accent-bg: rgba(242, 160, 123, 0.22);
+    --blur: 10px;
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: #040a14;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud-bottom-left {
+    position: fixed;
+    left: 22px; right: 22px; bottom: 20px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .hero-title {
+    font-size: clamp(22px, 3.2vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-shadow: 0 2px 16px rgba(0,0,0,0.45);
+  }
+  .hero-sub {
+    font-size: 12.5px;
+    color: var(--dim);
+    max-width: 440px;
+    line-height: 1.55;
+    text-shadow: 0 1px 10px rgba(0,0,0,0.5);
+  }
+  .glass-bar {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    border-radius: 16px;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(var(--blur));
+    -webkit-backdrop-filter: blur(var(--blur));
+    box-shadow: 0 14px 36px rgba(0,0,0,0.35);
+    max-width: 100%;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .ctrl-btn {
+    appearance: none;
+    min-height: 44px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ctrl-btn.standalone { border-color: var(--line); border-radius: 12px; }
+  .ctrl-btn[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: rgba(242, 160, 123, 0.32);
+  }
+  .ctrl-btn:focus-visible, .blur-slider:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .slider-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .blur-slider { width: 66px; accent-color: var(--accent); cursor: pointer; }
+  .fps-readout {
+    font-size: 12px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 0 8px;
+    min-width: 58px;
+    text-align: right;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="flow"></canvas>
+
+<div class="hud-bottom-left">
+  <div class="hero-title">流體分形背景</div>
+  <div class="hero-sub">在畫面上拖曳或滑動，可以推動深海流場。半透明深色毛玻璃控制列配 16px/12px 內外圓角與強調色透明選中底。</div>
+  <div class="glass-bar" role="toolbar" aria-label="流場控制列">
+    <div class="seg" role="group" aria-label="流速">
+      <button class="ctrl-btn js-speed" data-speed="0.5" type="button" aria-pressed="false">低</button>
+      <button class="ctrl-btn js-speed" data-speed="1.0" type="button" aria-pressed="true">標準</button>
+      <button class="ctrl-btn js-speed" data-speed="1.8" type="button" aria-pressed="false">高流暢</button>
+    </div>
+
+    <button class="ctrl-btn standalone" id="pauseBtn" type="button" aria-pressed="false">暫停</button>
+
+    <div class="seg" role="group" aria-label="色票">
+      <button class="ctrl-btn js-pal" data-pal="deepsea" type="button" aria-pressed="true">深海青</button>
+      <button class="ctrl-btn js-pal" data-pal="coral" type="button" aria-pressed="false">珊瑚暮</button>
+    </div>
+
+    <label class="slider-box">
+      <span>模糊 <strong id="blurVal">10px</strong></span>
+      <input class="blur-slider" id="blurSlider" type="range" min="0" max="24" value="10">
+    </label>
+
+    <div class="fps-readout" id="fpsOut">60 fps</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("flow");
+  const ctx = canvas.getContext("2d");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const blurSlider = document.getElementById("blurSlider");
+  const blurVal = document.getElementById("blurVal");
+  const fpsOut = document.getElementById("fpsOut");
+
+  // Offscreen low-res buffer upscaled smoothly for lush volumetric cloud/fluid nebula feel (high FPS, zero WebGL needed)
+  const off = document.createElement("canvas");
+  const octx = off.getContext("2d");
+  const OW = 160, OH = 96;
+  off.width = OW; off.height = OH;
+  const imgData = octx.createImageData(OW, OH);
+
+  const PALETTES = {
+    deepsea: {
+      accent: "#f2a07b", accentBg: "rgba(242,160,123,0.22)",
+      c0: [4, 11, 22], c1: [11, 56, 76], c2: [28, 118, 138], c3: [68, 158, 174]
+    },
+    coral: {
+      accent: "#f2a07b", accentBg: "rgba(242,160,123,0.22)",
+      c0: [10, 12, 28], c1: [42, 34, 72], c2: [148, 76, 86], c3: [242, 160, 123]
+    },
+  };
+
+  let palKey = "deepsea", speed = 1.0, paused = false;
+  let W = 0, H = 0, t = 1.4;
+  let ptrX = 0.5, ptrY = 0.5, swirl = 0;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W; canvas.height = H;
+    renderFluid();
+  }
+
+  // Lightweight domain-warped fBm-style sinusoidal fluid field
+  function fieldVal(x, y, time) {
+    const wx = Math.sin(y * 2.4 + time * 0.7) * 0.45 + Math.cos(x * 1.9 - time * 0.5) * 0.35;
+    const wy = Math.cos(x * 2.3 - time * 0.65) * 0.45 + Math.sin(y * 2.1 + time * 0.45) * 0.35;
+    const nx = x + wx;
+    const ny = y + wy;
+    const v1 = Math.sin(nx * 2.7 + ny * 1.8 + time * 0.4);
+    const v2 = Math.cos(nx * 4.2 - ny * 3.1 - time * 0.55) * 0.5;
+    const v3 = Math.sin((nx + ny) * 6.5 + time * 0.8) * 0.25;
+    return (v1 + v2 + v3 + 1.75) / 3.5;
+  }
+
+  function lerp(a, b, k) { return a + (b - a) * k; }
+
+  function renderFluid() {
+    const pal = PALETTES[palKey];
+    const data = imgData.data;
+    let idx = 0;
+    for (let py = 0; py < OH; py++) {
+      const ny = py / OH;
+      for (let px = 0; px < OW; px++) {
+        const nx = px / OW;
+        let dx = nx - ptrX, dy = ny - ptrY;
+        const d2 = dx * dx + dy * dy;
+        const push = swirl * Math.exp(-d2 * 14);
+        const v = Math.max(0, Math.min(1, fieldVal(nx * 2.6 + push * dy * 2.2, ny * 1.8 - push * dx * 2.2, t)));
+
+        // Smooth 3-stop palette ramp
+        let r, g, b;
+        if (v < 0.45) {
+          const k = v / 0.45;
+          r = lerp(pal.c0[0], pal.c1[0], k);
+          g = lerp(pal.c0[1], pal.c1[1], k);
+          b = lerp(pal.c0[2], pal.c1[2], k);
+        } else if (v < 0.78) {
+          const k = (v - 0.45) / 0.33;
+          r = lerp(pal.c1[0], pal.c2[0], k);
+          g = lerp(pal.c1[1], pal.c2[1], k);
+          b = lerp(pal.c1[2], pal.c2[2], k);
+        } else {
+          const k = (v - 0.78) / 0.22;
+          r = lerp(pal.c2[0], pal.c3[0], k);
+          g = lerp(pal.c2[1], pal.c3[1], k);
+          b = lerp(pal.c2[2], pal.c3[2], k);
+        }
+        data[idx++] = r;
+        data[idx++] = g;
+        data[idx++] = b;
+        data[idx++] = 255;
+      }
+    }
+    octx.putImageData(imgData, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(off, 0, 0, W, H);
+  }
+
+  let frames = 0, lastFps = performance.now();
+  function loop(now) {
+    if (!paused && !document.hidden && !reducedMotion) {
+      t += 0.014 * speed;
+      swirl *= 0.94;
+      renderFluid();
+      frames++;
+      if (now - lastFps >= 1000) {
+        fpsOut.textContent = Math.round((frames * 1000) / (now - lastFps)) + " fps";
+        frames = 0; lastFps = now;
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("pointermove", (e) => {
+    ptrX = e.clientX / Math.max(1, W);
+    ptrY = e.clientY / Math.max(1, H);
+    swirl = Math.min(1.2, swirl + 0.22);
+  });
+
+  pauseBtn.addEventListener("click", () => {
+    paused = !paused;
+    pauseBtn.setAttribute("aria-pressed", String(paused));
+    pauseBtn.textContent = paused ? "繼續" : "暫停";
+    fpsOut.textContent = paused ? "已停止" : "60 fps";
+  });
+
+  document.querySelectorAll(".js-speed").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      speed = Number(btn.dataset.speed);
+      document.querySelectorAll(".js-speed").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    });
+  });
+
+  document.querySelectorAll(".js-pal").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      palKey = btn.dataset.pal;
+      document.querySelectorAll(".js-pal").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      renderFluid();
+    });
+  });
+
+  blurSlider.addEventListener("input", () => {
+    const px = blurSlider.value + "px";
+    document.documentElement.style.setProperty("--blur", px);
+    blurVal.textContent = px;
+  });
+
+  window.addEventListener("resize", resize);
+  resize();
+  if (reducedMotion) fpsOut.textContent = "靜態模式";
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

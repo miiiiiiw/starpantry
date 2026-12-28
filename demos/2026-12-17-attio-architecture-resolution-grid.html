@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>解析度逐步細化網格（ResolvingRingDiagram）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --ink: #111113;
+    --muted: #71717a;
+    --border: rgba(17,17,19,0.09);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .layout {
+    height: 100%;
+    max-width: 840px;
+    margin: 0 auto;
+    padding: 18px 22px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .editorial-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 560px) {
+    .editorial-top { grid-template-columns: 1fr; gap: 6px; }
+  }
+  .editorial-top h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(20px, 3vw, 28px);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .editorial-top p {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .canvas-box {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    flex-wrap: wrap;
+  }
+  .readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 115px;
+  }
+  .readout strong { color: var(--ink); }
+  .controls input[type="range"] {
+    flex: 1;
+    min-width: 120px;
+    accent-color: var(--ink);
+    cursor: pointer;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    font-size: 11.5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="editorial-top">
+    <h1>The next phase of Attio.</h1>
+    <p>四格由左到右逐步細化解析度：從 4×4、8×8、12×12 像素圓環收斂至 40 格細線網底上的向量圓。滑過或點擊任一格可即時對焦。</p>
+  </div>
+
+  <div class="canvas-box" id="canvasBox">
+    <canvas id="ringCanvas"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="readout"><strong id="stageTag">[Task 1]</strong> · <span id="resLabel">4×4</span></div>
+    <input id="resSlider" type="range" min="0" max="100" value="0" step="1">
+    <button class="btn" id="loopBtn" type="button" aria-pressed="true">自動輪播：開</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const box = document.getElementById("canvasBox");
+  const canvas = document.getElementById("ringCanvas");
+  const ctx = canvas.getContext("2d");
+  const slider = document.getElementById("resSlider");
+  const stageTag = document.getElementById("stageTag");
+  const resLabel = document.getElementById("resLabel");
+  const loopBtn = document.getElementById("loopBtn");
+
+  const STAGES = [
+    { tag: "[Task 1]", grid: 4, label: "4×4 像素圓環", vector: false },
+    { tag: "[Task 10]", grid: 8, label: "8×8 像素圓環", vector: false },
+    { tag: "[Task 100]", grid: 12, label: "12×12 像素圓環", vector: false },
+    { tag: "[Task 1000]", grid: 40, label: "40 格細線＋向量圓", vector: true },
+  ];
+
+  let W = 600, H = 220, dpr = 1;
+  let value = 0; // 0..100
+  let autoLoop = true;
+  let activeIdx = 0;
+  let scanProg = 0;
+  let cardRects = [];
+
+  function resize() {
+    const r = box.getBoundingClientRect();
+    W = Math.max(300, r.width);
+    H = Math.max(150, r.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function stageFromVal(v) {
+    if (v < 25) return 0;
+    if (v < 55) return 1;
+    if (v < 82) return 2;
+    return 3;
+  }
+
+  function drawStageCell(cx, cy, sq, st, idx, isCurrent, isPast) {
+    const x0 = cx - sq / 2;
+    const y0 = cy - sq / 2;
+
+    // Top monospace [Task N] label
+    ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = isCurrent ? "#111113" : "#a1a1aa";
+    ctx.fillText(st.tag, cx, y0 - 10);
+
+    // Hairline grid
+    const n = st.grid;
+    const cell = sq / n;
+    ctx.strokeStyle = isCurrent ? "rgba(17,17,19,0.1)" : "rgba(17,17,19,0.06)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const p = i * cell;
+      ctx.moveTo(x0 + p, y0); ctx.lineTo(x0 + p, y0 + sq);
+      ctx.moveTo(x0, y0 + p); ctx.lineTo(x0 + sq, y0 + p);
+    }
+    ctx.stroke();
+
+    // Shape color: current = deep ink, past = light gray, future = faint
+    const inkColor = isCurrent ? "#111113" : (isPast ? "#d4d4d8" : "rgba(17,17,19,0.07)");
+
+    if (!st.vector) {
+      const mid = (n - 1) / 2;
+      const rad = n * 0.39;
+      const thick = Math.max(0.62, n * 0.088);
+      ctx.fillStyle = inkColor;
+      for (let gy = 0; gy < n; gy++) {
+        // Stagger reveal with scanline when current
+        if (isCurrent && (gy / n) > scanProg) continue;
+        for (let gx = 0; gx < n; gx++) {
+          const dist = Math.hypot(gx - mid, gy - mid);
+          if (Math.abs(dist - rad) <= thick) {
+            ctx.fillRect(x0 + gx * cell + 0.8, y0 + gy * cell + 0.8, Math.max(1, cell - 1.6), Math.max(1, cell - 1.6));
+          }
+        }
+      }
+    } else {
+      ctx.save();
+      if (isCurrent && scanProg < 1) {
+        ctx.beginPath();
+        ctx.rect(x0, y0, sq, sq * scanProg);
+        ctx.clip();
+      }
+      ctx.strokeStyle = inkColor;
+      ctx.lineWidth = Math.max(3.5, sq * 0.045);
+      ctx.beginPath();
+      ctx.arc(cx, cy, sq * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active focus corner brackets + scanline
+    if (isCurrent) {
+      const b = 9;
+      ctx.strokeStyle = "#111113";
+      ctx.lineWidth = 1.4;
+      const corners = [
+        [x0 - 4, y0 - 4, 1, 1],
+        [x0 + sq + 4, y0 - 4, -1, 1],
+        [x0 - 4, y0 + sq + 4, 1, -1],
+        [x0 + sq + 4, y0 + sq + 4, -1, -1],
+      ];
+      for (const [bx, by, dx, dy] of corners) {
+        ctx.beginPath();
+        ctx.moveTo(bx + dx * b, by);
+        ctx.lineTo(bx, by);
+        ctx.lineTo(bx, by + dy * b);
+        ctx.stroke();
+      }
+      if (scanProg < 1) {
+        const sy = y0 + sq * scanProg;
+        const g = ctx.createLinearGradient(0, sy - 14, 0, sy + 2);
+        g.addColorStop(0, "rgba(17,17,19,0)");
+        g.addColorStop(1, "rgba(17,17,19,0.18)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x0, Math.max(y0, sy - 14), sq, 16);
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const nextIdx = stageFromVal(value);
+    if (nextIdx !== activeIdx) {
+      activeIdx = nextIdx;
+      scanProg = 0.08;
+    }
+    if (scanProg < 1) scanProg = Math.min(1, scanProg + 0.065);
+
+    stageTag.textContent = STAGES[activeIdx].tag;
+    resLabel.textContent = STAGES[activeIdx].label;
+
+    const gap = W < 500 ? 18 : 34;
+    const maxSqW = (W - 24 - gap * 3) / 4;
+    const sq = Math.max(64, Math.min(maxSqW, H - 56, 168));
+    const totalW = sq * 4 + gap * 3;
+    const startX = (W - totalW) / 2 + sq / 2;
+    const cy = H / 2 + 10;
+
+    cardRects = [];
+    // Draw dashed connectors between cells
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      const lx = startX + i * (sq + gap) + sq / 2 + 6;
+      const rx = startX + (i + 1) * (sq + gap) - sq / 2 - 6;
+      ctx.strokeStyle = i < activeIdx ? "#111113" : "rgba(17,17,19,0.16)";
+      ctx.beginPath();
+      ctx.moveTo(lx, cy);
+      ctx.lineTo(rx, cy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    for (let i = 0; i < 4; i++) {
+      const cx = startX + i * (sq + gap);
+      cardRects.push({ x: cx - sq / 2, y: cy - sq / 2, w: sq, h: sq, idx: i });
+      drawStageCell(cx, cy, sq, STAGES[i], i, i === activeIdx, i < activeIdx);
+    }
+  }
+
+  function jumpToStage(idx) {
+    autoLoop = false;
+    loopBtn.setAttribute("aria-pressed", "false");
+    loopBtn.textContent = "自動輪播：關";
+    const vals = [10, 40, 68, 95];
+    value = vals[idx];
+    slider.value = String(value);
+    activeIdx = idx;
+    scanProg = 0.08;
+  }
+
+  canvas.addEventListener("click", (e) => {
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    for (const cr of cardRects) {
+      if (mx >= cr.x - 8 && mx <= cr.x + cr.w + 8 && my >= cr.y - 24 && my <= cr.y + cr.h + 8) {
+        jumpToStage(cr.idx);
+        break;
+      }
+    }
+  });
+
+  slider.addEventListener("input", () => {
+    autoLoop = false;
+    loopBtn.setAttribute("aria-pressed", "false");
+    loopBtn.textContent = "自動輪播：關";
+    value = Number(slider.value);
+  });
+
+  loopBtn.addEventListener("click", () => {
+    autoLoop = !autoLoop;
+    loopBtn.setAttribute("aria-pressed", String(autoLoop));
+    loopBtn.textContent = autoLoop ? "自動輪播：開" : "自動輪播：關";
+  });
+
+  let hold = 0;
+  function tick() {
+    if (!document.hidden && autoLoop) {
+      hold++;
+      if (hold > 45) {
+        value += 0.45;
+        if (value > 100) { value = 0; hold = 0; }
+        slider.value = String(Math.round(value));
+      }
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>圓形波深淺色轉場 × 手寫塗鴉線 × Web Audio 微音效</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ground: #f3f2ee;
+    --surface: #ffffff;
+    --ink: #161615;
+    --muted: #76746e;
+    --accent: #b56c3b;
+    --line: rgba(22,22,21,0.1);
+    --shadow: 0 22px 48px rgba(0,0,0,0.12);
+    --sky-1: #dfd3ba;
+    --sky-2: #c9b58e;
+    --hill-1: #8c966f;
+    --hill-2: #5b6948;
+    --hill-3: #36422b;
+    --sun: rgba(255, 245, 212, 0.82);
+  }
+  [data-theme="dark"] {
+    --ground: #0e0e0f;
+    --surface: #18181a;
+    --ink: #efeee9;
+    --muted: #8b8982;
+    --accent: #dfa06e;
+    --line: rgba(239,238,233,0.12);
+    --shadow: 0 24px 56px rgba(0,0,0,0.55);
+    --sky-1: #23262e;
+    --sky-2: #3b342b;
+    --hill-1: #3b4434;
+    --hill-2: #242c21;
+    --hill-3: #141913;
+    --sun: rgba(232, 200, 146, 0.45);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  .layer {
+    position: fixed;
+    inset: 0;
+    background: var(--ground);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px 22px 14px;
+  }
+  .layer-incoming {
+    z-index: 5;
+    pointer-events: none;
+    clip-path: circle(0px at 95% 6%);
+    will-change: clip-path;
+  }
+  .wave-rim {
+    position: fixed;
+    z-index: 10;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.65);
+    box-shadow: 0 0 26px 8px rgba(210,165,120,0.22), inset 0 0 18px rgba(255,255,255,0.18);
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    will-change: width, height, opacity;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 2;
+  }
+  .meta-left {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+  .meta-left strong { color: var(--ink); font-weight: 600; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.16s ease, border-color 0.16s ease;
+  }
+  .pill:hover, .pill[aria-pressed="true"] {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .theme-dot {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: var(--ink);
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(.22,1,.36,1);
+    box-shadow: 0 0 0 3px var(--ground), 0 0 0 4px var(--line);
+  }
+  .theme-dot:hover { transform: scale(1.16); }
+
+  .desk {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    gap: 14px;
+  }
+  .print-frame {
+    height: min(64vh, 330px);
+    aspect-ratio: 3 / 4;
+    background: var(--surface);
+    padding: 7px;
+    border-radius: 3px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(.22,1,.36,1);
+  }
+  .print-frame:hover { transform: translateY(-2px); }
+  .print-art {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 44%, var(--hill-1) 66%, var(--hill-3) 100%);
+  }
+  .print-art svg { width: 100%; height: 100%; display: block; }
+  .print-art.shatter-jolt { animation: shatterTile 0.44s ease-out; }
+  @keyframes shatterTile {
+    0% { transform: scale(1) skewX(0deg); filter: contrast(1); }
+    28% { transform: scale(1.035) skewX(-2.2deg) translateX(3px); filter: contrast(1.22); }
+    62% { transform: scale(0.985) skewX(1.6deg) translateX(-2px); }
+    100% { transform: scale(1) skewX(0deg); filter: contrast(1); }
+  }
+
+  .scribble-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .scribble-link {
+    position: relative;
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 13px;
+    color: var(--ink);
+    background: none;
+    border: none;
+    padding: 2px 2px 6px;
+    cursor: pointer;
+  }
+  .scribble-link svg {
+    position: absolute;
+    left: -3px; right: -3px; bottom: -1px;
+    width: calc(100% + 6px);
+    height: 9px;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .scribble-link path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-dasharray: 180;
+    stroke-dashoffset: 180;
+    transition: stroke-dashoffset 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .scribble-link:hover path,
+  .scribble-link.active path { stroke-dashoffset: 0; }
+
+  .footer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    gap: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scribble-link path { transition: none; }
+    .print-art.shatter-jolt { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="baseLayer" class="layer" data-theme="light"></div>
+<div id="incomingLayer" class="layer layer-incoming" data-theme="dark"></div>
+<div id="waveRim" class="wave-rim"></div>
+
+<template id="sceneTpl">
+  <div class="topbar">
+    <div class="meta-left">
+      <strong>Val d’Orcia</strong>
+      <span class="js-theme-label">LIGHT · 43.06°N</span>
+    </div>
+    <div class="controls">
+      <button class="pill js-wave-mode" type="button">Smear 柔邊</button>
+      <button class="pill js-sound" type="button" aria-pressed="false">🔇 靜音</button>
+      <button class="theme-dot js-theme" type="button" aria-label="切換深淺色" title="點擊圓點或畫面任意處觸發圓形波"></button>
+    </div>
+  </div>
+
+  <div class="desk">
+    <div class="print-frame js-photo" title="點擊相片或桌面任意處觸發圓形波">
+      <div class="print-art">
+        <svg viewBox="0 0 240 320" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="sunGlow" cx="72%" cy="22%" r="42%">
+              <stop offset="0%" stop-color="rgba(255,244,210,0.78)"/>
+              <stop offset="100%" stop-color="rgba(255,244,210,0)"/>
+            </radialGradient>
+          </defs>
+          <rect width="240" height="320" fill="url(#sunGlow)"/>
+          <circle cx="174" cy="68" r="18" fill="var(--sun)"/>
+          <!-- Distant Tuscan ridge -->
+          <path d="M0,152 Q52,130 118,144 T240,136 L240,320 L0,320 Z" fill="var(--hill-1)" opacity="0.88"/>
+          <!-- Mid golden field slope -->
+          <path d="M0,184 Q78,158 158,186 T240,174 L240,320 L0,320 Z" fill="var(--hill-2)" opacity="0.92"/>
+          <!-- Winding dirt road -->
+          <path d="M132,174 C104,196 154,218 112,248 C82,270 114,292 98,320" fill="none" stroke="rgba(225,205,168,0.42)" stroke-width="5" stroke-linecap="round"/>
+          <!-- Foreground dark slope -->
+          <path d="M0,236 Q92,210 176,240 T240,228 L240,320 L0,320 Z" fill="var(--hill-3)"/>
+          <!-- Cypress row -->
+          <g fill="rgba(16,22,14,0.82)">
+            <ellipse cx="94" cy="176" rx="3.2" ry="16"/>
+            <ellipse cx="104" cy="172" rx="3.6" ry="19"/>
+            <ellipse cx="115" cy="175" rx="3.1" ry="15"/>
+            <ellipse cx="125" cy="179" rx="2.8" ry="13"/>
+            <ellipse cx="146" cy="184" rx="2.6" ry="11"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="scribble-row">
+      <button class="scribble-link active" type="button">
+        Field Notes
+        <svg viewBox="0 0 110 11" preserveAspectRatio="none"><path d="M2,7 C26,3 52,10 80,5 C94,3 102,8 108,5"/></svg>
+      </button>
+      <button class="scribble-link" type="button">
+        San Quirico
+        <svg viewBox="0 0 110 11" preserveAspectRatio="none"><path d="M2,6 C22,10 54,2 78,7 C92,9 101,4 108,6"/></svg>
+      </button>
+      <button class="scribble-link" type="button">
+        Pienza Dawn
+        <svg viewBox="0 0 110 11" preserveAspectRatio="none"><path d="M2,8 C30,3 60,9 88,4 C98,3 104,7 108,5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span>點擊右上圓點或畫面任意處擴散深淺色波</span>
+    <span>uRadius - length(s - uDot)</span>
+  </div>
+</template>
+
+<script>
+(() => {
+  const baseLayer = document.getElementById("baseLayer");
+  const incomingLayer = document.getElementById("incomingLayer");
+  const waveRim = document.getElementById("waveRim");
+  const tpl = document.getElementById("sceneTpl");
+
+  let theme = "light";
+  let waveMode = "smear";
+  let soundOn = false;
+  let activeLinkIdx = 0;
+  let animating = false;
+  let audioCtx = null;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function playTone(kind) {
+    if (!soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    if (kind === "wave") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(theme === "dark" ? 250 : 410, now);
+      osc.frequency.exponentialRampToValueAtTime(theme === "dark" ? 430 : 210, now + 0.24);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.065, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.29);
+    } else {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(500, now + 0.055);
+      gain.gain.setValueAtTime(0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    }
+  }
+
+  function syncUI(container, targetTheme) {
+    container.dataset.theme = targetTheme;
+    const modeBtn = container.querySelector(".js-wave-mode");
+    const soundBtn = container.querySelector(".js-sound");
+    const themeLabel = container.querySelector(".js-theme-label");
+    if (modeBtn) modeBtn.textContent = waveMode === "smear" ? "Smear 柔邊" : "Shatter 碎裂";
+    if (soundBtn) {
+      soundBtn.setAttribute("aria-pressed", String(soundOn));
+      soundBtn.textContent = soundOn ? "🔊 音效：開" : "🔇 靜音";
+    }
+    if (themeLabel) {
+      themeLabel.textContent = targetTheme === "light" ? "LIGHT · 43.06°N" : "DARK · 43.06°N";
+    }
+    container.querySelectorAll(".scribble-link").forEach((el, idx) => {
+      el.classList.toggle("active", idx === activeLinkIdx);
+    });
+  }
+
+  function mount() {
+    baseLayer.innerHTML = "";
+    incomingLayer.innerHTML = "";
+    baseLayer.appendChild(tpl.content.cloneNode(true));
+    incomingLayer.appendChild(tpl.content.cloneNode(true));
+    syncUI(baseLayer, theme);
+    syncUI(incomingLayer, theme === "light" ? "dark" : "light");
+
+    baseLayer.querySelector(".js-wave-mode").addEventListener("click", (e) => {
+      e.stopPropagation();
+      waveMode = waveMode === "smear" ? "shatter" : "smear";
+      syncUI(baseLayer, theme);
+      syncUI(incomingLayer, theme === "light" ? "dark" : "light");
+      playTone("scribble");
+    });
+
+    baseLayer.querySelector(".js-sound").addEventListener("click", (e) => {
+      e.stopPropagation();
+      soundOn = !soundOn;
+      syncUI(baseLayer, theme);
+      syncUI(incomingLayer, theme === "light" ? "dark" : "light");
+      if (soundOn) playTone("scribble");
+    });
+
+    baseLayer.querySelector(".js-theme").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      triggerWave(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    });
+
+    baseLayer.querySelectorAll(".scribble-link").forEach((btn, idx) => {
+      btn.addEventListener("mouseenter", () => playTone("scribble"));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activeLinkIdx = idx;
+        syncUI(baseLayer, theme);
+        syncUI(incomingLayer, theme === "light" ? "dark" : "light");
+        playTone("scribble");
+      });
+    });
+
+    baseLayer.addEventListener("click", (e) => triggerWave(e.clientX, e.clientY));
+  }
+
+  function triggerWave(x, y) {
+    if (animating) return;
+    const nextTheme = theme === "light" ? "dark" : "light";
+    playTone("wave");
+    if (reducedMotion) {
+      theme = nextTheme;
+      syncUI(baseLayer, theme);
+      syncUI(incomingLayer, theme === "light" ? "dark" : "light");
+      return;
+    }
+    animating = true;
+    syncUI(incomingLayer, nextTheme);
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 24;
+    if (waveMode === "shatter") {
+      const art = incomingLayer.querySelector(".print-art");
+      if (art) { art.classList.remove("shatter-jolt"); void art.offsetWidth; art.classList.add("shatter-jolt"); }
+    }
+    const duration = 660;
+    const start = performance.now();
+    waveRim.style.left = x + "px";
+    waveRim.style.top = y + "px";
+    function tick(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const r = ease * maxR;
+      incomingLayer.style.clipPath = `circle(${r.toFixed(1)}px at ${x}px ${y}px)`;
+      waveRim.style.width = (r * 2).toFixed(1) + "px";
+      waveRim.style.height = (r * 2).toFixed(1) + "px";
+      waveRim.style.opacity = String(Math.sin(t * Math.PI) * 0.85);
+      if (t < 1) requestAnimationFrame(tick);
+      else {
+        theme = nextTheme;
+        syncUI(baseLayer, theme);
+        incomingLayer.style.clipPath = "circle(0px at 95% 6%)";
+        waveRim.style.opacity = "0";
+        animating = false;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  mount();
+})();
+</script>
+</body>
+</html>

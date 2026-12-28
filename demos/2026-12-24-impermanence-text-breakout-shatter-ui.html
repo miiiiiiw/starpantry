@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>文字打磚塊 × 多邊形碎裂 × 慢動作擊碎</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; width: 100%;
+    background: #020306;
+    color: #f3f2ee;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud {
+    position: fixed;
+    top: 12px; left: 14px; right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .badge {
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(10,14,24,0.68);
+    border: 1px solid rgba(159,203,255,0.18);
+    color: #9ba7b8;
+    padding: 5px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+  }
+  .badge strong { color: #9fcbff; font-weight: 600; }
+  .actions { display: flex; gap: 8px; pointer-events: auto; }
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(159,203,255,0.22);
+    background: rgba(10,14,24,0.72);
+    color: #e6ecf5;
+    font-size: 11px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: border-color 0.16s ease, color 0.16s ease;
+  }
+  .btn:hover, .btn[aria-pressed="true"] { border-color: #9fcbff; color: #9fcbff; }
+  .footer-hint {
+    position: fixed;
+    bottom: 10px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: rgba(159,203,255,0.52);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="badge">剩餘字母 <strong id="remainCount">12</strong>/12 · 時間流速 <strong id="timeScaleHud">1.00x</strong></div>
+  <div class="actions">
+    <button class="btn" id="slowmoBtn" type="button" aria-pressed="true">慢動作：開</button>
+    <button class="btn" id="resetBtn" type="button">復原標題</button>
+  </div>
+</div>
+<canvas id="stage"></canvas>
+<div class="footer-hint">移動游標或手指控制底部光條，擊碎襯線標題</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+  const remainEl = document.getElementById("remainCount");
+  const timeEl = document.getElementById("timeScaleHud");
+  const slowmoBtn = document.getElementById("slowmoBtn");
+  const resetBtn = document.getElementById("resetBtn");
+
+  const WORD = "Impermanence";
+  const SERIF = '400 {S}px Georgia, "Times New Roman", Times, serif';
+  let W = 0, H = 0, dpr = 1;
+  let bricks = [], shards = [], sparks = [], rings = [];
+  let slowmoEnabled = true, timeScale = 1, slowmoTimer = 0;
+  let paddle = { x: 0, y: 0, w: 112, h: 5 };
+  let pointerX = null, lastPointerMove = 0;
+  let ball = { x: 0, y: 0, vx: 210, vy: -330, r: 5.5 };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paddle.w = Math.max(88, Math.min(144, W * 0.13));
+    paddle.y = H - Math.max(48, Math.min(78, H * 0.14));
+    if (!paddle.x) paddle.x = W / 2;
+    ball.r = W < 520 ? 4.5 : 5.5;
+    buildBricks();
+    resetBall();
+  }
+
+  function buildBricks() {
+    bricks = []; shards = []; sparks = []; rings = [];
+    const fontSize = Math.max(30, Math.min(76, W * 0.092));
+    ctx.font = SERIF.replace("{S}", String(fontSize));
+    const gap = Math.max(1.5, fontSize * 0.03);
+    const widths = WORD.split("").map((ch) => Math.max(10, ctx.measureText(ch).width));
+    const totalW = widths.reduce((a, b) => a + b, 0) + gap * (WORD.length - 1);
+    let cx = (W - totalW) / 2;
+    const baseY = Math.max(116, H * 0.37);
+
+    WORD.split("").forEach((ch, idx) => {
+      const bw = widths[idx];
+      const bh = fontSize * 0.82;
+      bricks.push({ ch, x: cx, y: baseY - bh / 2, w: bw, h: bh, fontSize, alive: true, ox: 0, oy: 0, vx: 0, vy: 0 });
+      cx += bw + gap;
+    });
+    updateRemain();
+  }
+
+  function resetBall() {
+    const speed = Math.max(330, Math.min(480, W * 0.42));
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.65;
+    ball.x = W / 2;
+    ball.y = paddle.y - 24;
+    ball.vx = Math.cos(angle) * speed;
+    ball.vy = Math.sin(angle) * speed;
+    timeScale = 1;
+    slowmoTimer = 0;
+  }
+
+  function updateRemain() {
+    const c = bricks.filter((b) => b.alive).length;
+    remainEl.textContent = String(c);
+    if (c === 0) setTimeout(buildBricks, 1100);
+  }
+
+  function shatterBrick(b, hitX, hitY) {
+    b.alive = false;
+    updateRemain();
+    for (const other of bricks) {
+      if (!other.alive) continue;
+      const dx = (other.x + other.w / 2) - (b.x + b.w / 2);
+      const dist = Math.abs(dx);
+      if (dist < b.fontSize * 2.1) {
+        const push = (1 - dist / (b.fontSize * 2.1)) * 16;
+        other.vx += Math.sign(dx || 1) * push * 8;
+        other.vy -= push * 3.2;
+      }
+    }
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.45;
+      const sp = 100 + Math.random() * 210;
+      const sz = Math.max(4, b.fontSize * (0.11 + Math.random() * 0.12));
+      const pts = [];
+      const sides = 3 + (i % 2);
+      for (let k = 0; k < sides; k++) {
+        const pa = (Math.PI * 2 * k) / sides + Math.random() * 0.45;
+        const pr = sz * (0.5 + Math.random() * 0.55);
+        pts.push({ x: Math.cos(pa) * pr, y: Math.sin(pa) * pr });
+      }
+      shards.push({
+        x: cx + (Math.random() - 0.5) * b.w * 0.5,
+        y: cy + (Math.random() - 0.5) * b.h * 0.5,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 80,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+        pts,
+        life: 0,
+        maxLife: 0.78 + Math.random() * 0.35,
+        color: i % 3 === 0 ? "#9fcbff" : "#eeece6",
+      });
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 80 + Math.random() * 260;
+      sparks.push({ x: hitX, y: hitY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, maxLife: 0.34 + Math.random() * 0.22 });
+    }
+    rings.push({ x: hitX, y: hitY, r: 5, maxR: b.fontSize * 0.95, life: 0, maxLife: 0.36 });
+    if (slowmoEnabled) { timeScale = 0.12; slowmoTimer = 0.28; }
+  }
+
+  function step(realDt) {
+    if (slowmoTimer > 0) { slowmoTimer -= realDt; if (slowmoTimer < 0) slowmoTimer = 0; }
+    else if (timeScale < 1) timeScale = Math.min(1, timeScale + realDt * 2.2);
+    timeEl.textContent = timeScale.toFixed(2) + "x";
+    const dt = realDt * timeScale;
+
+    const now = performance.now();
+    const targetX = (pointerX !== null && now - lastPointerMove < 2000) ? pointerX : ball.x;
+    paddle.x += (targetX - paddle.x) * Math.min(1, realDt * 14);
+    paddle.x = Math.max(paddle.w / 2 + 12, Math.min(W - paddle.w / 2 - 12, paddle.x));
+
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+    if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+    if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+    if (ball.y - ball.r > H + 20) resetBall();
+
+    if (
+      ball.vy > 0 &&
+      ball.y + ball.r >= paddle.y &&
+      ball.y - ball.r <= paddle.y + paddle.h + 6 &&
+      ball.x >= paddle.x - paddle.w / 2 - ball.r &&
+      ball.x <= paddle.x + paddle.w / 2 + ball.r
+    ) {
+      const hitNorm = (ball.x - paddle.x) / (paddle.w / 2);
+      const speed = Math.hypot(ball.vx, ball.vy);
+      const bounceAngle = -Math.PI / 2 + hitNorm * 1.02;
+      ball.vx = Math.cos(bounceAngle) * speed;
+      ball.vy = -Math.abs(Math.sin(bounceAngle) * speed);
+      ball.y = paddle.y - ball.r;
+    }
+
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      b.vx += (-b.ox * 90 - b.vx * 10) * realDt;
+      b.vy += (-b.oy * 90 - b.vy * 10) * realDt;
+      b.ox += b.vx * realDt;
+      b.oy += b.vy * realDt;
+      const bx = b.x + b.ox, by = b.y + b.oy;
+      const cx = Math.max(bx, Math.min(ball.x, bx + b.w));
+      const cy = Math.max(by, Math.min(ball.y, by + b.h));
+      const dx = ball.x - cx, dy = ball.y - cy;
+      if (dx * dx + dy * dy <= ball.r * ball.r) {
+        if (Math.abs(dx) > Math.abs(dy)) ball.vx = -ball.vx;
+        else ball.vy = -ball.vy;
+        shatterBrick(b, cx, cy);
+        break;
+      }
+    }
+
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const s = shards[i];
+      s.life += dt;
+      s.vy += 1500 * dt;
+      s.vx *= Math.pow(0.985, dt * 60);
+      s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vrot * dt;
+      if (s.life >= s.maxLife) shards.splice(i, 1);
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96;
+      if (p.life >= p.maxLife) sparks.splice(i, 1);
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      rings[i].life += realDt;
+      if (rings[i].life >= rings[i].maxLife) rings.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    // Deep space black + authentic Impermanence soft blue bottom horizon glow
+    ctx.fillStyle = "#020306";
+    ctx.fillRect(0, 0, W, H);
+
+    const horizonY = paddle.y + 18;
+    const hGrad = ctx.createRadialGradient(W * 0.5, horizonY + 12, 10, W * 0.5, horizonY + 12, W * 0.62);
+    hGrad.addColorStop(0, "rgba(74, 138, 224, 0.34)");
+    hGrad.addColorStop(0.45, "rgba(32, 72, 140, 0.14)");
+    hGrad.addColorStop(1, "rgba(2, 3, 6, 0)");
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, H * 0.48, W, H * 0.52);
+
+    // Subtle glowing horizon hairline
+    const lineGrad = ctx.createLinearGradient(W * 0.1, 0, W * 0.9, 0);
+    lineGrad.addColorStop(0, "rgba(159,203,255,0)");
+    lineGrad.addColorStop(0.5, "rgba(159,203,255,0.28)");
+    lineGrad.addColorStop(1, "rgba(159,203,255,0)");
+    ctx.strokeStyle = lineGrad;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.08, horizonY);
+    ctx.lineTo(W * 0.92, horizonY);
+    ctx.stroke();
+
+    // Draw serif headline letters
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      ctx.font = SERIF.replace("{S}", String(b.fontSize));
+      ctx.fillStyle = "#f2f1ec";
+      ctx.fillText(b.ch, b.x + b.ox, b.y + b.h / 2 + b.oy);
+    }
+
+    // Polygon shards
+    for (const s of shards) {
+      const alpha = Math.max(0, 1 - s.life / s.maxLife);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      s.pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Additive sparks & rings
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of sparks) {
+      const a = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.fillStyle = `rgba(159,203,255,${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const r of rings) {
+      const t = r.life / r.maxLife;
+      const rad = r.r + (r.maxR - r.r) * (1 - Math.pow(1 - t, 3));
+      ctx.strokeStyle = `rgba(159,203,255,${((1 - t) * 0.5).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Luminous thin paddle
+    ctx.save();
+    ctx.shadowColor = "rgba(159,203,255,0.65)";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#e8f2ff";
+    ctx.beginPath();
+    ctx.roundRect(paddle.x - paddle.w / 2, paddle.y, paddle.w, paddle.h, 999);
+    ctx.fill();
+    ctx.restore();
+
+    // Ball with subtle glow
+    ctx.save();
+    ctx.shadowColor = "#9fcbff";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#cfe5ff";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const onPtr = (e) => { pointerX = e.clientX; lastPointerMove = performance.now(); };
+  window.addEventListener("pointermove", onPtr);
+  window.addEventListener("pointerdown", onPtr);
+  window.addEventListener("resize", resize);
+  slowmoBtn.addEventListener("click", () => {
+    slowmoEnabled = !slowmoEnabled;
+    slowmoBtn.setAttribute("aria-pressed", String(slowmoEnabled));
+    slowmoBtn.textContent = slowmoEnabled ? "慢動作：開" : "慢動作：關";
+  });
+  resetBtn.addEventListener("click", () => { buildBricks(); resetBall(); });
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!document.hidden) { step(dt); draw(); }
+    requestAnimationFrame(loop);
+  }
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

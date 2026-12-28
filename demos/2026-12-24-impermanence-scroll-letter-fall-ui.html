@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>捲動驅動逐字重力掉落</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #050507;
+    --ink: #f0eee9;
+    --essay: rgba(240, 238, 233, 0.34);
+    --muted: #8a8882;
+    --accent: #9fcbff;
+    --border: rgba(255,255,255,0.12);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
+    overflow: hidden;
+  }
+  .scroller {
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .track {
+    height: 240%;
+    position: relative;
+  }
+  .sticky-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 28px 24px 82px;
+    overflow: hidden;
+  }
+  .essay-col {
+    max-width: 560px;
+    width: 100%;
+  }
+  .context-p {
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--essay);
+    margin-bottom: 22px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .context-p.below {
+    margin-top: 24px;
+    margin-bottom: 0;
+  }
+  .quote {
+    font-size: clamp(22px, 3.8vw, 34px);
+    font-weight: 400;
+    line-height: 1.38;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .word {
+    display: inline-block;
+    white-space: pre;
+  }
+  .keep-word {
+    color: var(--ink);
+    transition: text-shadow 0.4s ease;
+  }
+  .keep-word.distilled {
+    text-shadow: 0 0 18px rgba(159, 203, 255, 0.35);
+  }
+  .fall-char {
+    display: inline-block;
+    will-change: transform, opacity;
+    color: var(--ink);
+  }
+  .control-dock {
+    position: fixed;
+    left: 14px; right: 14px; bottom: 12px;
+    max-width: 520px;
+    margin: 0 auto;
+    background: rgba(16, 17, 22, 0.86);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    backdrop-filter: blur(10px);
+    z-index: 10;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+  }
+  .control-dock label {
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .control-dock input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06);
+    color: var(--ink);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="scroller" id="scroller">
+  <div class="track">
+    <div class="sticky-stage">
+      <div class="essay-col">
+        <p class="context-p">
+          We spend so much of our lives trying to keep things intact. Every medium decays eventually, yet a moment that moved someone quietly endures long after the artifact fades.
+        </p>
+        <p class="quote" id="quote" aria-label="Maybe what matters isn't what we manage to preserve, but what we make people feel."></p>
+        <p class="context-p below">
+          向上捲動或拖曳下方進度條，多餘的字母會逐一受重力掉落，留下純粹的句子：<em>what matters is what we feel.</em>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="control-dock">
+  <label for="progSlider">捲動 <span id="progVal">0%</span></label>
+  <input id="progSlider" type="range" min="0" max="100" value="0" step="1">
+  <button class="btn" id="autoBtn" type="button">自動播放</button>
+</div>
+
+<script>
+(() => {
+  const SEGMENTS = [
+    { text: "Maybe ", fall: true },
+    { text: "what matters is", fall: false },
+    { text: "n’t ", fall: true },
+    { text: "what we manage to preserve, but ", fall: true },
+    { text: "what we ", fall: false },
+    { text: "make people ", fall: true },
+    { text: "feel.", fall: false },
+  ];
+
+  const quoteEl = document.getElementById("quote");
+  const scroller = document.getElementById("scroller");
+  const slider = document.getElementById("progSlider");
+  const progVal = document.getElementById("progVal");
+  const autoBtn = document.getElementById("autoBtn");
+
+  const fallingChars = [];
+  const keepEls = [];
+  let seed = 42;
+  function rand() {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  }
+
+  for (const seg of SEGMENTS) {
+    if (!seg.fall) {
+      const span = document.createElement("span");
+      span.className = "keep-word";
+      span.textContent = seg.text;
+      quoteEl.appendChild(span);
+      keepEls.push(span);
+    } else {
+      const words = seg.text.match(/\S+\s*/g) || [seg.text];
+      for (const w of words) {
+        const wSpan = document.createElement("span");
+        wSpan.className = "word";
+        for (const ch of w) {
+          const cSpan = document.createElement("span");
+          cSpan.className = "fall-char";
+          cSpan.textContent = ch;
+          wSpan.appendChild(cSpan);
+          if (ch.trim()) {
+            fallingChars.push({
+              el: cSpan,
+              delay: rand() * 0.55,
+              dx: (rand() * 2 - 1) * 23,
+              dy: 110 + rand() * 120,
+              rot: (rand() * 2 - 1) * 32,
+            });
+          }
+        }
+        quoteEl.appendChild(wSpan);
+      }
+    }
+  }
+
+  let progress = 0, playing = false, playDir = 1, rafId = null;
+
+  function applyProgress(p) {
+    progress = Math.max(0, Math.min(1, p));
+    const pct = Math.round(progress * 100);
+    slider.value = String(pct);
+    progVal.textContent = pct + "%";
+
+    for (const item of fallingChars) {
+      const t = Math.max(0, Math.min(1, (progress - item.delay) / 0.45));
+      const y = t * t * item.dy;
+      const x = t * item.dx;
+      const r = t * item.rot;
+      const alpha = Math.max(0, 1 - t * 1.15);
+      item.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${r.toFixed(1)}deg)`;
+      item.el.style.opacity = alpha.toFixed(3);
+    }
+    const distilled = progress > 0.82;
+    keepEls.forEach((el) => el.classList.toggle("distilled", distilled));
+  }
+
+  scroller.addEventListener("scroll", () => {
+    if (playing) return;
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    if (maxScroll > 0) applyProgress(scroller.scrollTop / maxScroll);
+  }, { passive: true });
+
+  slider.addEventListener("input", () => {
+    playing = false;
+    autoBtn.textContent = "自動播放";
+    const p = Number(slider.value) / 100;
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    scroller.scrollTop = p * maxScroll;
+    applyProgress(p);
+  });
+
+  function autoTick() {
+    if (!playing) return;
+    let next = progress + playDir * 0.008;
+    if (next >= 1) { next = 1; playDir = -1; }
+    else if (next <= 0) { next = 0; playDir = 1; }
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    scroller.scrollTop = next * maxScroll;
+    applyProgress(next);
+    rafId = requestAnimationFrame(autoTick);
+  }
+
+  autoBtn.addEventListener("click", () => {
+    playing = !playing;
+    autoBtn.textContent = playing ? "暫停播放" : "自動播放";
+    if (playing) {
+      if (progress >= 0.99) playDir = -1;
+      else if (progress <= 0.01) playDir = 1;
+      rafId = requestAnimationFrame(autoTick);
+    } else if (rafId) cancelAnimationFrame(rafId);
+  });
+
+  applyProgress(0);
+})();
+</script>
+</body>
+</html>

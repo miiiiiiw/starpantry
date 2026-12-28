@@ -14,6 +14,14 @@ DEMO_MAP = {
     "spring-physics-micro-interactions-ui": "demos/pattern-spring-physics-micro-interactions.html",
     "scroll-driven-section-transform-ui": "demos/pattern-scroll-driven-section-transform.html",
     "handwritten-fragment-shader-texture": "demos/pattern-procedural-noise-texture.html",
+    "2026-12-25-val-dorcia-theme-wave-sound-ui": "demos/2026-12-25-val-dorcia-theme-wave-sound-ui.html",
+    "2026-12-24-impermanence-text-breakout-shatter-ui": "demos/2026-12-24-impermanence-text-breakout-shatter-ui.html",
+    "2026-12-24-impermanence-scroll-letter-fall-ui": "demos/2026-12-24-impermanence-scroll-letter-fall-ui.html",
+    "2026-12-20-oiloil-scroll-tilt-ui": "demos/2026-12-20-oiloil-scroll-tilt-ui.html",
+    "2026-12-20-oiloil-notebook-texture": "demos/2026-12-20-oiloil-notebook-texture.html",
+    "2026-12-17-attio-architecture-text-motion": "demos/2026-12-17-attio-architecture-text-motion.html",
+    "2026-12-17-attio-architecture-resolution-grid": "demos/2026-12-17-attio-architecture-resolution-grid.html",
+    "2026-12-10-fluid-fractal-ui": "demos/2026-12-10-fluid-fractal-ui.html",
 }
 
 

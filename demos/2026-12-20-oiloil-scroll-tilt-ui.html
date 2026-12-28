@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>捲動透視翻頁變形（原生 rAF ＋ CSS 3D rotateX）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --ink: #18181b;
+    --muted: #71717a;
+    --hl: #ffe28a;
+    --border: rgba(24,24,27,0.08);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(0,0,0,0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0,0,0,0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-glow {
+    position: fixed;
+    right: -80px; bottom: -80px;
+    width: 360px; height: 360px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,226,138,0.28) 0%, rgba(255,226,138,0) 70%);
+    pointer-events: none;
+  }
+  .hud {
+    position: fixed;
+    top: 10px; right: 12px;
+    z-index: 20;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: var(--muted);
+    backdrop-filter: blur(8px);
+  }
+  .hud strong { color: var(--ink); }
+  .scroller {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    overflow-y: auto;
+    padding: 36px 20px 88px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .container {
+    max-width: 620px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .oil-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 22px;
+    padding: 10px 0 6px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #a1a1aa;
+  }
+  .oil-tabs .active {
+    color: var(--ink);
+    position: relative;
+    z-index: 1;
+  }
+  .oil-tabs .active::after {
+    content: "";
+    position: absolute;
+    left: -3px; right: -3px; bottom: 1px;
+    height: 8px;
+    background: var(--hl);
+    z-index: -1;
+    border-radius: 2px;
+  }
+  .roll-wrap { perspective: 900px; }
+  .roll-band {
+    position: relative;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.035);
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 18px;
+    align-items: center;
+    will-change: transform, opacity;
+    transform-style: preserve-3d;
+  }
+  .roll-band.flip { grid-template-columns: minmax(0, 1fr) 168px; }
+  @media (max-width: 520px) {
+    .roll-band, .roll-band.flip { grid-template-columns: 1fr; gap: 12px; }
+  }
+  .thumb-mock {
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
+    background: #14151a;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #e4e4e7;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    overflow: hidden;
+  }
+  .thumb-mock.light {
+    background: linear-gradient(135deg, #f4f4f5, #e4e4e7);
+    color: #27272a;
+  }
+  .mock-dots { display: flex; gap: 4px; }
+  .mock-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.35); display: block; }
+  .thumb-mock.light .mock-dots i { background: rgba(0,0,0,0.2); }
+  .mock-bars { display: flex; gap: 5px; align-items: flex-end; height: 32px; }
+  .mock-bars span { flex: 1; border-radius: 3px; background: rgba(255,226,138,0.75); }
+  .card-info h2 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .card-info p { font-size: 12.5px; line-height: 1.65; color: var(--muted); margin-bottom: 8px; }
+  .angle-meta {
+    display: inline-block;
+    font-size: 10.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted);
+    background: #f4f4f5;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .hollow-idx {
+    position: absolute;
+    right: 16px; bottom: 10px;
+    font-size: 28px;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(24,24,27,0.12);
+    pointer-events: none;
+    line-height: 1;
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="hud" id="liveReadout">焦點卡片 rotateX <strong>0.0°</strong></div>
+
+<div class="scroller" id="scroller">
+  <div class="container" id="stack">
+    <div class="roll-wrap">
+      <div class="roll-band" style="display:block;text-align:center;background:transparent;border:none;box-shadow:none;padding:6px 0;">
+        <div class="oil-tabs">
+          <span class="active">產品</span>
+          <span>Skills</span>
+          <span>文章</span>
+          <span>關於我</span>
+          <span>交流</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ITEMS = [
+    { num: "01", title: "Oil Studio", desc: "專為桌面端打造的高效能工作台，原生捲動搭配 smoothstep 透視翻頁，中央 30%–70% 閱讀區保持 0° 完全平正。", flip: false, light: false, tag: "STUDIO" },
+    { num: "02", title: "Oil Slide", desc: "結合簡潔排版與純 CSS 3D rotateX 進出場變形，上方離場切至底緣軸心 (+28°)，下方進場切至頂緣 (-14°)。", flip: true, light: true, tag: "SLIDE" },
+    { num: "03", title: "Oil Cover", desc: "不依賴 GSAP 或 ScrollTrigger，只靠原生 scroll + rAF 節流驅動，手機端自動減半角度保持流暢不暈眩。", flip: false, light: false, tag: "COVER" },
+    { num: "04", title: "Oil Icon", desc: "極輕量原生 HTML/CSS/JS 架構，捲動離場時同步柔和淡出，保留紙本翻閱般的實體呼吸感。", flip: true, light: true, tag: "ICON" },
+    { num: "05", title: "Oil Codex", desc: "支援系統 prefers-reduced-motion 偏好設定，開啟減少動態時直接平正呈現所有內容。", flip: false, light: false, tag: "CODEX" },
+  ];
+
+  const stack = document.getElementById("stack");
+  const scroller = document.getElementById("scroller");
+  const liveReadout = document.getElementById("liveReadout");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const bands = [
+    { wrap: stack.children[0], el: stack.children[0].querySelector(".roll-band"), pill: null, num: "00" },
+  ];
+
+  ITEMS.forEach((item) => {
+    const wrap = document.createElement("div");
+    wrap.className = "roll-wrap";
+    const mockHtml = `
+      <div class="thumb-mock ${item.light ? "light" : ""}">
+        <div class="mock-dots"><i></i><i></i><i></i></div>
+        <div class="mock-bars">
+          <span style="height:45%"></span><span style="height:82%"></span><span style="height:60%"></span><span style="height:95%"></span>
+        </div>
+        <span>${item.tag} · PREVIEW</span>
+      </div>`;
+    const infoHtml = `
+      <div class="card-info">
+        <h2>${item.title}</h2>
+        <p>${item.desc}</p>
+        <span class="angle-meta">0.0° · 平正</span>
+      </div>`;
+    wrap.innerHTML = `
+      <article class="roll-band ${item.flip ? "flip" : ""}">
+        ${item.flip ? infoHtml + mockHtml : mockHtml + infoHtml}
+        <span class="hollow-idx">${item.num}</span>
+      </article>`;
+    stack.appendChild(wrap);
+    bands.push({
+      wrap,
+      el: wrap.querySelector(".roll-band"),
+      pill: wrap.querySelector(".angle-meta"),
+      num: item.num,
+    });
+  });
+
+  function smoothstep(x) {
+    const t = Math.max(0, Math.min(1, x));
+    return t * t * (3 - 2 * t);
+  }
+
+  let dirty = true;
+  function update() {
+    dirty = false;
+    const vh = scroller.clientHeight || window.innerHeight;
+    const isMobile = window.innerWidth < 600;
+    const enterMax = isMobile ? -9 : -14;
+    const exitMax = isMobile ? 18 : 28;
+    let closestDist = Infinity, closestInfo = "0.0°";
+
+    for (const b of bands) {
+      const rect = b.wrap.getBoundingClientRect();
+      const center = rect.top + rect.height / 2;
+      const local = 1 - center / vh;
+      let angle = 0, opacity = 1, origin = "center center", zone = "平正";
+
+      if (!reducedMotion) {
+        if (local < 0.3) {
+          const w = smoothstep((0.3 - local) / 0.3);
+          angle = enterMax * w; opacity = 1 - w * 0.28; origin = "center top"; zone = "進場";
+        } else if (local > 0.7) {
+          const w = smoothstep((local - 0.7) / 0.3);
+          angle = exitMax * w; opacity = 1 - w * 0.35; origin = "center bottom"; zone = "離場";
+        }
+      }
+      b.el.style.transformOrigin = origin;
+      b.el.style.transform = `rotateX(${angle.toFixed(2)}deg)`;
+      b.el.style.opacity = opacity.toFixed(3);
+      if (b.pill) b.pill.textContent = `${angle >= 0 ? "+" : ""}${angle.toFixed(1)}° · ${zone}`;
+      const d = Math.abs(local - 0.5);
+      if (b.pill && d < closestDist) {
+        closestDist = d;
+        closestInfo = `#${b.num} ${angle >= 0 ? "+" : ""}${angle.toFixed(1)}° (${zone})`;
+      }
+    }
+    liveReadout.innerHTML = `焦點卡片 rotateX <strong>${closestInfo}</strong>`;
+  }
+
+  scroller.addEventListener("scroll", () => {
+    if (!dirty) { dirty = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener("resize", () => requestAnimationFrame(update));
+  update();
+})();
+</script>
+</body>
+</html>

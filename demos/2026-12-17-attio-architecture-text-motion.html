@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>全頁文字微動效系統（Attio 4 模式）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0c0e;
+    --surface: #15171b;
+    --ink: #f4f5f7;
+    --muted: #8a8f9b;
+    --border: rgba(255,255,255,0.1);
+    --accent: #60a5fa;
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .app { height: 100%; display: flex; flex-direction: column; }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11,12,14,0.92);
+    flex-wrap: wrap;
+    z-index: 5;
+  }
+  .tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tab {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 11.5px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .tab.active { background: #f4f5f7; color: #0b0c0e; border-color: #f4f5f7; font-weight: 600; }
+  .replay-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--ink);
+    font-size: 11.5px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .replay-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .stage {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 26px;
+  }
+  .panel { display: none; width: 100%; height: 100%; max-width: 780px; }
+  .panel.active { display: flex; flex-direction: column; justify-content: space-between; }
+
+  /* Mode 1 (Default): Attio "The problem" Dark Editorial Stage */
+  .attio-top {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    padding-top: 8px;
+  }
+  @media (max-width: 560px) {
+    .attio-top { grid-template-columns: 1fr; gap: 8px; }
+  }
+  .prob-eyebrow {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+  }
+  .prob-eyebrow::before {
+    content: "";
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .illum-text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: clamp(16px, 2.4vw, 21px);
+    line-height: 1.48;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .illum-word {
+    color: rgba(244,245,247,0.22);
+    transition: color 0.42s ease;
+  }
+  .illum-word.lit { color: #ffffff; }
+  .inline-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0;
+    height: 22px;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    vertical-align: middle;
+    margin: 0;
+    opacity: 0;
+    transform: scale(0.5);
+    overflow: hidden;
+    transition: width 0.45s cubic-bezier(0.23,1,0.32,1), margin 0.45s ease, opacity 0.4s ease, transform 0.45s cubic-bezier(0.23,1,0.32,1);
+  }
+  .inline-avatar.lit { width: 22px; margin: 0 3px; opacity: 1; transform: scale(1); }
+
+  .attio-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .attio-hero {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(26px, 4.4vw, 44px);
+    font-weight: 400;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    max-width: 520px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .slider-row input { flex: 1; accent-color: #ffffff; cursor: pointer; }
+
+  /* Mode 2: Blur Reveal */
+  .center-col {
+    margin: auto 0;
+    max-width: 560px;
+  }
+  .reveal-item {
+    opacity: 0;
+    filter: blur(7px);
+    transform: translateY(8px);
+    transition: opacity 0.7s cubic-bezier(0.23, 1, 0.32, 1), filter 0.7s cubic-bezier(0.23, 1, 0.32, 1), transform 0.7s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .reveal-group.revealed .reveal-item { opacity: 1; filter: blur(0); transform: translateY(0); }
+  .eyebrow-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+  .serif-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(26px, 4vw, 38px);
+    font-weight: 400;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+  .body-copy { font-size: 13.5px; line-height: 1.7; color: var(--muted); }
+
+  /* Mode 3: Scramble */
+  .scramble-stack { margin: auto 0; display: flex; flex-direction: column; gap: 12px; }
+  .scramble-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13.5px;
+    padding: 13px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: border-color 0.2s ease;
+  }
+  .scramble-chip:hover { border-color: var(--accent); }
+  .scramble-chip small { font-size: 11px; color: var(--muted); }
+
+  /* Mode 4: Background char field */
+  .field-wrap {
+    position: relative;
+    flex: 1;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #0e1014;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #charCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .field-center {
+    position: relative;
+    z-index: 2;
+    background: rgba(11,12,14,0.82);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .field-center h3 { font-family: Georgia, serif; font-weight: 400; font-size: 18px; margin-bottom: 4px; }
+  .field-center p { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="nav">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-mode="illum" type="button">1. 逐字點亮</button>
+      <button class="tab" data-mode="blur" type="button">2. 模糊顯現</button>
+      <button class="tab" data-mode="scramble" type="button">3. 亂碼定字</button>
+      <button class="tab" data-mode="field" type="button">4. 背景字元場</button>
+    </div>
+    <button class="replay-btn" id="replayBtn" type="button">↻ 重播動效</button>
+  </div>
+
+  <div class="stage">
+    <!-- Mode 1 (Default): Faithful Attio "The problem" scene -->
+    <div class="panel active" id="panel-illum">
+      <div class="attio-top">
+        <div class="prob-eyebrow">The problem</div>
+        <div class="illum-text" id="illumText"></div>
+      </div>
+      <div class="attio-bottom">
+        <h1 class="attio-hero">Software has never mattered more, yet it’s never been less prepared.</h1>
+        <div class="slider-row">
+          <span>捲動點亮進度</span>
+          <input id="illumSlider" type="range" min="0" max="100" value="72">
+          <span id="illumPct">72%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode 2: Blur Reveal -->
+    <div class="panel" id="panel-blur">
+      <div class="center-col reveal-group" id="revealGroup">
+        <div class="eyebrow-mono reveal-item" style="transition-delay:0ms">[ARCHITECTURE · 01]</div>
+        <h2 class="serif-title reveal-item" style="transition-delay:80ms">Built for people and agents in equal measure.</h2>
+        <p class="body-copy reveal-item" style="transition-delay:160ms">
+          段落以 0.7 秒、cubic-bezier(0.23, 1, 0.32, 1) 從 blur(7px)＋透明過渡至清晰，同區元素錯開 80ms。
+        </p>
+      </div>
+    </div>
+
+    <!-- Mode 3: Scramble -->
+    <div class="panel" id="panel-scramble">
+      <div class="scramble-stack">
+        <button class="scramble-chip" data-text="[THE PROBLEM · 01]" type="button"><span class="sc-txt">[THE PROBLEM · 01]</span><small>滑過或點擊亂碼定字</small></button>
+        <button class="scramble-chip" data-text="[NEXT PHASE · 02]" type="button"><span class="sc-txt">[NEXT PHASE · 02]</span><small>42ms / 拍逐字還原</small></button>
+        <button class="scramble-chip" data-text="START FOR FREE →" type="button"><span class="sc-txt">START FOR FREE →</span><small>按鈕微動效</small></button>
+      </div>
+    </div>
+
+    <!-- Mode 4: Background char field -->
+    <div class="panel" id="panel-field">
+      <div class="field-wrap" id="fieldWrap">
+        <canvas id="charCanvas"></canvas>
+        <div class="field-center">
+          <h3>Launch Character Field</h3>
+          <p>移動游標靠近邊緣等寬字元，觸發提亮與短暫亂碼</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const tabs = document.querySelectorAll(".tab");
+  const panels = document.querySelectorAll(".panel");
+  const replayBtn = document.getElementById("replayBtn");
+  const revealGroup = document.getElementById("revealGroup");
+  const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+/<>";
+  let currentMode = "illum";
+
+  function playBlur() {
+    revealGroup.classList.remove("revealed");
+    void revealGroup.offsetWidth;
+    requestAnimationFrame(() => revealGroup.classList.add("revealed"));
+  }
+
+  function scrambleEl(span, target) {
+    if (span._timer) clearInterval(span._timer);
+    let settled = 0;
+    span._timer = setInterval(() => {
+      let out = "";
+      for (let i = 0; i < target.length; i++) {
+        out += (i < settled || target[i] === " ") ? target[i] : CHARS[Math.floor(Math.random() * CHARS.length)];
+      }
+      span.textContent = out;
+      settled += 1;
+      if (settled > target.length) { clearInterval(span._timer); span.textContent = target; }
+    }, 42);
+  }
+
+  function playAllScrambles() {
+    document.querySelectorAll(".scramble-chip").forEach((btn, idx) => {
+      setTimeout(() => scrambleEl(btn.querySelector(".sc-txt"), btn.dataset.text), idx * 90);
+    });
+  }
+
+  document.querySelectorAll(".scramble-chip").forEach((btn) => {
+    const trigger = () => scrambleEl(btn.querySelector(".sc-txt"), btn.dataset.text);
+    btn.addEventListener("mouseenter", trigger);
+    btn.addEventListener("click", trigger);
+  });
+
+  // Exact Attio "The problem" sentence + inline expanding avatars
+  const illumTokens = [
+    "Every", "CRM", "is", "built", "as", "application", "software,", "and", "inherits", "these", "problems.",
+    "All", "were", "built", "for", "a", "person",
+    { badge: "E", bg: "linear-gradient(135deg,#60a5fa,#3b82f6)" },
+    { badge: "M", bg: "linear-gradient(135deg,#f472b6,#db2777)" },
+    { badge: "K", bg: "linear-gradient(135deg,#34d399,#059669)" },
+    "and", "all", "are", "about", "to", "be", "driven", "by", "something", "that", "is", "not", "one."
+  ];
+  const illumText = document.getElementById("illumText");
+  const illumSlider = document.getElementById("illumSlider");
+  const illumPct = document.getElementById("illumPct");
+  const illumNodes = [];
+
+  illumTokens.forEach((tok) => {
+    if (typeof tok === "string") {
+      const sp = document.createElement("span");
+      sp.className = "illum-word";
+      sp.textContent = tok + " ";
+      illumText.appendChild(sp);
+      illumNodes.push(sp);
+    } else {
+      const av = document.createElement("span");
+      av.className = "inline-avatar";
+      av.style.background = tok.bg;
+      av.textContent = tok.badge;
+      illumText.appendChild(av);
+      illumNodes.push(av);
+    }
+  });
+
+  function updateIllum(val) {
+    const pct = Math.max(0, Math.min(100, Number(val)));
+    illumSlider.value = String(pct);
+    illumPct.textContent = pct + "%";
+    const litCount = Math.round((pct / 100) * illumNodes.length);
+    illumNodes.forEach((node, idx) => node.classList.toggle("lit", idx < litCount));
+  }
+  illumSlider.addEventListener("input", () => updateIllum(illumSlider.value));
+  updateIllum(72);
+
+  // Mode 4: Background char field
+  const fieldWrap = document.getElementById("fieldWrap");
+  const charCanvas = document.getElementById("charCanvas");
+  const cctx = charCanvas.getContext("2d");
+  let grid = [], cw = 0, ch = 0, mx = -999, my = -999;
+
+  function initField() {
+    const rect = fieldWrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = rect.width; ch = rect.height;
+    charCanvas.width = Math.round(cw * dpr);
+    charCanvas.height = Math.round(ch * dpr);
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    grid = [];
+    for (let y = 14; y < ch; y += 20) {
+      for (let x = 10; x < cw; x += 16) {
+        const edge = Math.max(Math.abs(x / cw - 0.5) * 2, Math.abs(y / ch - 0.5) * 2);
+        if (edge > 0.3 || Math.random() < 0.3) {
+          grid.push({ x, y, ch: CHARS[Math.floor(Math.random() * CHARS.length)], baseAlpha: 0.08 + edge * 0.16, boost: 0 });
+        }
+      }
+    }
+  }
+
+  fieldWrap.addEventListener("pointermove", (e) => {
+    const r = fieldWrap.getBoundingClientRect();
+    mx = e.clientX - r.left; my = e.clientY - r.top;
+  });
+  fieldWrap.addEventListener("pointerleave", () => { mx = -999; my = -999; });
+
+  function drawField() {
+    if (currentMode === "field" && cw > 0) {
+      cctx.clearRect(0, 0, cw, ch);
+      cctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      cctx.textAlign = "center"; cctx.textBaseline = "middle";
+      for (const cell of grid) {
+        const d = Math.hypot(cell.x - mx, cell.y - my);
+        if (d < 70) {
+          cell.boost = Math.min(1, cell.boost + 0.2);
+          if (Math.random() < 0.25) cell.ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+        } else {
+          cell.boost *= 0.92;
+          if (Math.random() < 0.004) cell.ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+        }
+        const a = Math.min(0.9, cell.baseAlpha + cell.boost * 0.72);
+        cctx.fillStyle = cell.boost > 0.2 ? `rgba(96,165,250,${a.toFixed(2)})` : `rgba(244,245,247,${a.toFixed(2)})`;
+        cctx.fillText(cell.ch, cell.x, cell.y);
+      }
+    }
+    requestAnimationFrame(drawField);
+  }
+
+  function setMode(mode) {
+    currentMode = mode;
+    tabs.forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
+    panels.forEach((p) => p.classList.toggle("active", p.id === "panel-" + mode));
+    if (mode === "blur") playBlur();
+    if (mode === "scramble") playAllScrambles();
+    if (mode === "field") requestAnimationFrame(initField);
+  }
+
+  tabs.forEach((t) => t.addEventListener("click", () => setMode(t.dataset.mode)));
+  replayBtn.addEventListener("click", () => {
+    if (currentMode === "blur") playBlur();
+    else if (currentMode === "scramble") playAllScrambles();
+    else if (currentMode === "illum") {
+      updateIllum(0);
+      let v = 0;
+      const iv = setInterval(() => { v += 4; updateIllum(v); if (v >= 100) clearInterval(iv); }, 32);
+    } else initField();
+  });
+
+  window.addEventListener("resize", () => { if (currentMode === "field") initField(); });
+  requestAnimationFrame(drawField);
+})();
+</script>
+</body>
+</html>
