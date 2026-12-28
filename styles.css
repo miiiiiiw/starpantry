@@ -643,12 +643,14 @@ html, body {
 
 .modal-body {
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 18px 18px 28px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
-.modal-body > * { flex-shrink: 0; }
+.modal-body > * { flex-shrink: 0; min-width: 0; max-width: 100%; }
 
 @media (min-width: 768px) {
   .modal-body { padding: 24px 28px 34px; gap: 22px; }
@@ -903,6 +905,9 @@ html, body {
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .md-section.sec-universal {
@@ -956,6 +961,12 @@ html, body {
   background: rgba(24,24,27,0.06);
   padding: 1px 5px;
   border-radius: 4px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.md-content a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .md-content table {
@@ -1024,6 +1035,8 @@ html, body {
   background: transparent;
   padding: 0;
   color: inherit;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* Cross-links */
