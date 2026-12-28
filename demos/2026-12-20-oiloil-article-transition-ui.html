@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>文章卡片封面 → 內頁共享元素轉場（View Transitions API）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fbfbf9;
+    --ink: #18181b;
+    --muted: #71717a;
+    --yellow: #fde047;
+    --border: rgba(24,24,27,0.09);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(to right, rgba(24,24,27,0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(24,24,27,0.045) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+
+  /* View Transitions API shared element rules (from card breakdown) */
+  ::view-transition-group(article-cover) {
+    animation-duration: 0.65s;
+    animation-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+  }
+  ::view-transition-old(article-cover),
+  ::view-transition-new(article-cover) {
+    mix-blend-mode: normal;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) { animation-duration: 10ms !important; }
+  }
+
+  .shell { height: 100%; width: 100%; display: flex; flex-direction: column; }
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 18px; border-bottom: 1px solid var(--border);
+    background: rgba(251,251,249,0.88);
+  }
+  .brand { font-weight: 700; font-size: 13px; letter-spacing: 0.04em; }
+  .nav-links { display: flex; gap: 14px; font-size: 13px; color: #a1a1aa; font-weight: 600; }
+  .nav-links .active {
+    color: var(--ink);
+    background: linear-gradient(transparent 62%, var(--yellow) 62%);
+    padding: 0 2px;
+  }
+  .vt-badge {
+    font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted);
+    border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; background: #fff;
+  }
+
+  .viewport {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 20px;
+  }
+  .grid {
+    max-width: 780px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 520px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    display: flex; flex-direction: column; text-align: left;
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; cursor: pointer;
+    transition: transform 220ms ease, box-shadow 220ms ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,0.06); }
+  .cover {
+    position: relative; width: 100%; aspect-ratio: 16 / 9;
+    padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden;
+  }
+  .cover-tag {
+    align-self: flex-start;
+    font-family: Georgia, serif; font-weight: 700; font-size: 13px;
+    padding: 2px 8px; border-radius: 6px;
+  }
+  .cover-big {
+    font-size: clamp(16px, 2.4vw, 20px); font-weight: 800; line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .cover-meta { font-family: ui-monospace, Menlo, monospace; font-size: 10px; opacity: 0.72; }
+  .card-body { padding: 12px 14px 14px; }
+  .card-date { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+  .card-title { font-size: 14px; font-weight: 700; line-height: 1.4; margin-bottom: 5px; color: var(--ink); }
+  .card-desc { font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+  /* Article detail view */
+  .detail {
+    max-width: 680px; margin: 0 auto; display: none;
+  }
+  .detail.show { display: block; }
+  .grid.hide { display: none; }
+  .detail-bar {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+  }
+  .back-btn {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .back-btn:hover { background: #f4f4f5; }
+  .md-pill {
+    font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    background: #fff; padding: 4px 10px; border-radius: 999px;
+  }
+  .detail-date { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .detail-title { font-size: clamp(20px, 3.4vw, 28px); font-weight: 800; line-height: 1.28; letter-spacing: -0.02em; margin-bottom: 14px; }
+  .detail-cover {
+    border-radius: 14px; overflow: hidden; margin-bottom: 16px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.08);
+  }
+  .detail-cover .cover { aspect-ratio: 16 / 8.5; padding: 20px 22px; }
+  .detail-cover .cover-big { font-size: clamp(22px, 3.8vw, 30px); }
+  .detail-p { font-size: 13.5px; line-height: 1.75; color: #3f3f46; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="nav">
+    <div class="brand">OIL®</div>
+    <div class="nav-links">
+      <span>產品</span>
+      <span>Skills</span>
+      <span class="active">文章</span>
+      <span>關於我</span>
+    </div>
+    <div class="vt-badge" id="vtBadge">ViewTransition: 檢測中</div>
+  </header>
+
+  <main class="viewport" id="viewport">
+    <div class="grid" id="cardGrid"></div>
+
+    <article class="detail" id="detailView">
+      <div class="detail-bar">
+        <button class="back-btn" id="backBtn" type="button">← 全部文章</button>
+        <span class="md-pill">複製為 Markdown</span>
+      </div>
+      <div class="detail-date" id="detailDate"></div>
+      <h1 class="detail-title" id="detailTitle"></h1>
+      <div class="detail-cover" id="detailCover"></div>
+      <p class="detail-p" id="detailP1"></p>
+      <p class="detail-p" id="detailP2"></p>
+    </article>
+  </main>
+</div>
+
+<script>
+(() => {
+  const ARTICLES = [
+    {
+      slug: "personal-agent",
+      date: "2026.10.12",
+      tag: "Personal Agent",
+      coverTitle: "Personal Agent 為什麼又火了",
+      title: "聊聊最近大火的 Personal Agent：為什麼我不建議跟風追捧雲端個人助理",
+      desc: "結合資料、模型與價格三大卡點，拆解本地與雲端個人助理的真實體驗差距。",
+      bg: "linear-gradient(135deg, #e0e7ff 0%, #f5f3ff 52%, #e0f2fe 100%)",
+      tagBg: "rgba(99,102,241,0.14)", tagColor: "#3730a3", textColor: "#18181b",
+      p1: "點擊列表封面進內頁時，只有被點的那張封面被賦予 view-transition-name: article-cover，瀏覽器原生把縮圖平滑放大並滑移到內頁主圖位置，整段轉場耗時 0.65s（cubic-bezier(0.19, 1, 0.22, 1)）。",
+      p2: "返回列表時同樣套用共享元素命名，封面會精準飛回原本那張卡片的格位，同時避免重播開屏 loader 蓋掉反向動畫。"
+    },
+    {
+      slug: "gemini-design",
+      date: "2026.10.14",
+      tag: "Design Audit",
+      coverTitle: "克制審美 vs 過度裝飾",
+      title: "首日實測：為什麼高留白與清晰字級層級更耐看",
+      desc: "對比單頁靜態 HTML 在不同字體比例、格線間距與低耗能動效上的體感差異。",
+      bg: "linear-gradient(135deg, #18181b 0%, #27272a 60%, #3f3f46 100%)",
+      tagBg: "rgba(253,224,71,0.22)", tagColor: "#fde047", textColor: "#ffffff",
+      p1: "好的轉場不需要複雜的 3D 翻頁，只要把列表與詳情之間的「視覺錨點」接起來，使用者就能自然理解頁面層級關係。",
+      p2: "搭配 mix-blend-mode: normal 防止新舊快照交叉疊色發灰，並在 prefers-reduced-motion: reduce 時自動縮短為 10ms。"
+    },
+    {
+      slug: "oil-ui-skill",
+      date: "2026.10.11",
+      tag: "Oil UI Skill",
+      coverTitle: "32px 方格紙筆記本美學",
+      title: "Oil UI 設計語言拆解：暖白紙底、奶油黃螢光筆與零框架效能",
+      desc: "用純 CSS linear-gradient 畫出輕量方格紙，再以系統字體撐起俐落的中文閱讀節奏。",
+      bg: "linear-gradient(135deg, #fef9c3 0%, #fef3c7 55%, #ecfccb 100%)",
+      tagBg: "rgba(24,24,27,0.08)", tagColor: "#18181b", textColor: "#18181b",
+      p1: "全頁背景只靠兩道 1px linear-gradient 疊出 32px 方格紙，沒有額外圖片請求，搭配暖黃強調色形成高辨識度。",
+      p2: "原生 View Transitions API 零依賴、零打包體積，在支援的瀏覽器自動平滑過渡，不支援則優雅降級。"
+    },
+    {
+      slug: "single-page-perf",
+      date: "2026.10.09",
+      tag: "Web Perf",
+      coverTitle: "低耗能原生 HTML 落地實踐",
+      title: "單頁 HTML 也能做出 App 級的流暢轉場與細節手感",
+      desc: "不靠重型 SPA 框架，用原生 DOM 與 CSS 變數就能打造高質感個人知識庫。",
+      bg: "linear-gradient(135deg, #dcfce7 0%, #f0fdf4 55%, #e0f2fe 100%)",
+      tagBg: "rgba(22,101,52,0.12)", tagColor: "#166534", textColor: "#18181b",
+      p1: "透過事件委派在點擊瞬間動態設定與清除 view-transition-name，確保畫面上同時只有一個元素掛著共享名稱。",
+      p2: "點擊左上角「← 全部文章」即可體驗封面反向飛回原本卡片的完整往返動線。"
+    }
+  ];
+
+  const cardGrid = document.getElementById("cardGrid");
+  const detailView = document.getElementById("detailView");
+  const detailDate = document.getElementById("detailDate");
+  const detailTitle = document.getElementById("detailTitle");
+  const detailCover = document.getElementById("detailCover");
+  const detailP1 = document.getElementById("detailP1");
+  const detailP2 = document.getElementById("detailP2");
+  const backBtn = document.getElementById("backBtn");
+  const vtBadge = document.getElementById("vtBadge");
+  const viewport = document.getElementById("viewport");
+
+  const supportsVT = typeof document.startViewTransition === "function";
+  vtBadge.textContent = supportsVT ? "原生 View Transitions" : "平滑切換備援";
+
+  let lastSlug = null;
+
+  function coverHTML(a) {
+    return '<div class="cover" style="background:' + a.bg + ';color:' + a.textColor + '">' +
+      '<span class="cover-tag" style="background:' + a.tagBg + ';color:' + a.tagColor + '">' + a.tag + '</span>' +
+      '<div class="cover-big">' + a.coverTitle + '</div>' +
+      '<div class="cover-meta">OIL® EDITORIAL · ' + a.date + '</div>' +
+    '</div>';
+  }
+
+  function renderGrid() {
+    cardGrid.innerHTML = ARTICLES.map(a =>
+      '<button class="card" type="button" data-slug="' + a.slug + '">' +
+        '<div class="card-cover-wrap">' + coverHTML(a) + '</div>' +
+        '<div class="card-body">' +
+          '<div class="card-date">' + a.date + '</div>' +
+          '<div class="card-title">' + a.title + '</div>' +
+          '<div class="card-desc">' + a.desc + '</div>' +
+        '</div>' +
+      '</button>'
+    ).join("");
+  }
+
+  function clearVTNames() {
+    document.querySelectorAll(".card-cover-wrap").forEach(el => el.style.removeProperty("view-transition-name"));
+    detailCover.style.removeProperty("view-transition-name");
+  }
+
+  function openArticle(slug) {
+    const art = ARTICLES.find(a => a.slug === slug);
+    if (!art) return;
+    lastSlug = slug;
+    const cardCover = cardGrid.querySelector('.card[data-slug="' + slug + '"] .card-cover-wrap');
+    clearVTNames();
+    if (cardCover) cardCover.style.setProperty("view-transition-name", "article-cover");
+
+    const swap = () => {
+      if (cardCover) cardCover.style.removeProperty("view-transition-name");
+      detailDate.textContent = art.date;
+      detailTitle.textContent = art.title;
+      detailCover.innerHTML = coverHTML(art);
+      detailCover.style.setProperty("view-transition-name", "article-cover");
+      detailP1.textContent = art.p1;
+      detailP2.textContent = art.p2;
+      cardGrid.classList.add("hide");
+      detailView.classList.add("show");
+      viewport.scrollTop = 0;
+    };
+
+    if (supportsVT) document.startViewTransition(swap);
+    else swap();
+  }
+
+  function closeArticle() {
+    const swap = () => {
+      detailCover.style.removeProperty("view-transition-name");
+      detailView.classList.remove("show");
+      cardGrid.classList.remove("hide");
+      if (lastSlug) {
+        const cardCover = cardGrid.querySelector('.card[data-slug="' + lastSlug + '"] .card-cover-wrap');
+        if (cardCover) cardCover.style.setProperty("view-transition-name", "article-cover");
+      }
+    };
+    if (supportsVT) {
+      const vt = document.startViewTransition(swap);
+      vt.finished.finally(clearVTNames);
+    } else {
+      swap();
+    }
+  }
+
+  cardGrid.addEventListener("click", (e) => {
+    const card = e.target.closest(".card");
+    if (card) openArticle(card.dataset.slug);
+  });
+  backBtn.addEventListener("click", closeArticle);
+
+  renderGrid();
+})();
+</script>
+</body>
+</html>

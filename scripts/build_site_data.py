@@ -22,6 +22,14 @@ DEMO_MAP = {
     "2026-12-17-attio-architecture-text-motion": "demos/2026-12-17-attio-architecture-text-motion.html",
     "2026-12-17-attio-architecture-resolution-grid": "demos/2026-12-17-attio-architecture-resolution-grid.html",
     "2026-12-10-fluid-fractal-ui": "demos/2026-12-10-fluid-fractal-ui.html",
+    "2026-12-17-attio-architecture-hero-canvas": "demos/2026-12-17-attio-architecture-hero-canvas.html",
+    "2026-12-17-attio-architecture-isometric-layers": "demos/2026-12-17-attio-architecture-isometric-layers.html",
+    "2026-12-17-attio-architecture-outro-road": "demos/2026-12-17-attio-architecture-outro-road.html",
+    "2026-12-17-attio-architecture-ring-diagrams": "demos/2026-12-17-attio-architecture-ring-diagrams.html",
+    "2026-12-17-attio-architecture-ui": "demos/2026-12-17-attio-architecture-ui.html",
+    "2026-12-18-tony-motion-tactile-skeuomorphic-ui": "demos/2026-12-18-tony-motion-tactile-skeuomorphic-ui.html",
+    "2026-12-18-tony-motion-optical-lens-texture": "demos/2026-12-18-tony-motion-optical-lens-texture.html",
+    "2026-12-20-oiloil-article-transition-ui": "demos/2026-12-20-oiloil-article-transition-ui.html",
 }
 
 

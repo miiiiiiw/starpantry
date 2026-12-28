@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Hero Canvas 2D 字元格網開場與捲動裂解</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --ink: #1c1d1f;
+    --muted: #717a88;
+    --line: #8f99a8;
+    --globe: #b5bdc9;
+    --border: rgba(28, 29, 31, 0.1);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .shell { position: relative; height: 100%; width: 100%; display: flex; flex-direction: column; }
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: crosshair; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .headline-wrap {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; pointer-events: none;
+    padding: 20px; text-align: center;
+  }
+  .headline {
+    font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
+    font-size: clamp(26px, 5vw, 48px); font-weight: 400; line-height: 1.12;
+    letter-spacing: -0.025em; color: var(--ink); white-space: pre-line;
+    text-shadow: 0 0 18px rgba(255,255,255,0.92), 0 0 6px rgba(255,255,255,0.96);
+  }
+  .headline .ch { display: inline; }
+  .headline .ch.hidden { visibility: hidden; }
+  .cursor-bar {
+    display: inline-block; width: 0.48em; height: 0.065em; background: var(--ink);
+    vertical-align: baseline; margin-left: 0.06em; animation: blink 1.06s steps(1) infinite;
+  }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  .agent-toast {
+    position: absolute; top: 12px; right: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    color: var(--muted); background: rgba(255,255,255,0.9);
+    border: 1px solid var(--border); padding: 4px 9px; border-radius: 4px; pointer-events: none;
+  }
+  .agent-toast strong { color: var(--ink); }
+  .controls {
+    display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+    border-top: 1px solid var(--border); background: #fff; flex-wrap: wrap; z-index: 2;
+  }
+  .readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    color: var(--muted); min-width: 118px;
+  }
+  .readout strong { color: var(--ink); }
+  .controls input[type="range"] { flex: 1; min-width: 110px; accent-color: var(--ink); cursor: pointer; }
+  .btn {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    font-size: 11.5px; padding: 5px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #f4f5f7; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="headline-wrap">
+      <div class="headline" id="headline"></div>
+    </div>
+    <div class="agent-toast" id="agentToast">點擊移動方塊喚醒 <strong>Agent</strong></div>
+  </div>
+  <div class="controls">
+    <div class="readout"><strong id="phaseLabel">開場格網</strong> · <span id="pctLabel">0%</span></div>
+    <input id="progressSlider" type="range" min="0" max="100" value="0" step="1" aria-label="捲動裂解進度">
+    <button class="btn" id="replayBtn" type="button">重播開場</button>
+    <button class="btn" id="wakeBtn" type="button">喚醒 Agent</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d", { alpha: false });
+  const headlineEl = document.getElementById("headline");
+  const slider = document.getElementById("progressSlider");
+  const phaseLabel = document.getElementById("phaseLabel");
+  const pctLabel = document.getElementById("pctLabel");
+  const agentToast = document.getElementById("agentToast");
+  const replayBtn = document.getElementById("replayBtn");
+  const wakeBtn = document.getElementById("wakeBtn");
+
+  const SENTENCES = [
+    "Agents are breaking\nyour software",
+    "The architecture for\nagentic revenue",
+    "Built for people\nand agents alike"
+  ];
+  const SCRAMBLE = "$/^+#~|&<>\\=*%";
+  const AGENTS_DEF = [
+    { name: "claude", color: "#d97757", frames: ["✻","✽","✻","✶","✳","✢","·","✢","✳","✶"], dt: 0.12 },
+    { name: "gemini", color: "rgb(145, 119, 199)", frames: ["✦","✦","✧"], dt: 0.18 },
+    { name: "gpt", color: "#1c1d1f", frames: ["⊛","❂","✺","❂"], dt: 0.15 }
+  ];
+
+  const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  let W = 900, H = 460, dpr = 1;
+  let colW = 8, rowH = 18, cols = 100, rows = 26;
+  let introStart = performance.now();
+  let scrollProgress = 0;
+  let targetProgress = 0;
+  let sentenceIdx = -1;
+  let typeTimer = null;
+  let pointer = { x: 0.5, y: 0.5, active: false, angle: -69 * Math.PI / 180 };
+  let shakeUntil = 0;
+  let shakeOffset = { x: 0, y: 0, last: 0 };
+  let globeShown = false;
+  let squares = [];
+  let driftGlyphs = [];
+
+  function initEntities() {
+    squares = [];
+    const midCol = Math.floor(cols / 2);
+    const midRow = Math.floor(rows / 2);
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const startCol = clamp(midCol + side * (4 + Math.floor(Math.random() * Math.max(4, midCol - 6))), 2, cols - 3);
+      const startRow = clamp(midRow + 3 + Math.floor(Math.random() * Math.max(3, rows - midRow - 4)), 2, rows - 2);
+      const endCol = clamp(midCol + Math.floor((Math.random() - 0.5) * 14), 3, cols - 4);
+      const endRow = clamp(Math.floor(1 + Math.random() * Math.max(3, Math.min(6, midRow - 2))), 1, Math.max(2, midRow - 2));
+      const dist = Math.abs(endCol - startCol) + Math.abs(endRow - startRow);
+      const speedFactor = clamp(dist / 45, 0.6, 1.3);
+      const agent = i < 3 ? AGENTS_DEF[i] : null;
+      squares.push({
+        startCol, startRow, endCol, endRow,
+        departAt: 0.55 + 0.08 * i + 0.05 * Math.random(),
+        duration: 1.05 * speedFactor,
+        agent, awake: false, wakeTime: 0,
+        curX: startCol * colW, curY: startRow * rowH
+      });
+    }
+    driftGlyphs = [];
+    const count = Math.min(140, Math.floor(cols * rows * 0.06));
+    for (let i = 0; i < count; i++) {
+      const c = Math.floor(Math.random() * cols);
+      const r = Math.floor(Math.random() * rows);
+      driftGlyphs.push({
+        c, r, side: c < cols / 2 ? -1 : 1,
+        drift: 0.4 + Math.random() * 1.4,
+        ch: SCRAMBLE[Math.floor(Math.random() * SCRAMBLE.length)],
+        nextSwap: performance.now() + 500 + Math.random() * 2500
+      });
+    }
+  }
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    W = Math.max(320, Math.floor(rect.width));
+    H = Math.max(240, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = '13px ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace';
+    colW = Math.max(8, Math.round(ctx.measureText("M").width));
+    rowH = 18;
+    cols = Math.ceil(W / colW);
+    rows = Math.ceil(H / rowH);
+    initEntities();
+  }
+
+  function startTypewriter(idx, fast) {
+    if (sentenceIdx === idx && !fast) return;
+    sentenceIdx = idx;
+    if (typeTimer) clearTimeout(typeTimer);
+    const text = SENTENCES[idx];
+    headlineEl.innerHTML = "";
+    const spans = [];
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === "\n") {
+        headlineEl.appendChild(document.createElement("br"));
+        spans.push(null);
+      } else {
+        const s = document.createElement("span");
+        s.className = "ch hidden";
+        s.textContent = ch;
+        headlineEl.appendChild(s);
+        spans.push(s);
+      }
+    }
+    const cursor = document.createElement("span");
+    cursor.className = "cursor-bar";
+    headlineEl.appendChild(cursor);
+    let pos = 0;
+    const baseMs = fast ? 12 : 22;
+    function step() {
+      if (pos >= spans.length) return;
+      const el = spans[pos++];
+      if (el) el.classList.remove("hidden");
+      typeTimer = setTimeout(step, el === null ? 70 : baseMs);
+    }
+    typeTimer = setTimeout(step, fast ? 40 : 420);
+  }
+
+  function replayIntro() {
+    introStart = performance.now();
+    targetProgress = 0;
+    scrollProgress = 0;
+    slider.value = "0";
+    globeShown = false;
+    initEntities();
+    sentenceIdx = -1;
+    startTypewriter(0, false);
+    agentToast.innerHTML = "點擊移動方塊喚醒 <strong>Agent</strong>";
+  }
+
+  function wakeAgent(sq) {
+    if (!sq) sq = squares.find(s => s.agent && !s.awake) || squares.find(s => s.agent);
+    if (!sq || !sq.agent) return;
+    sq.awake = true;
+    sq.wakeTime = performance.now();
+    shakeUntil = performance.now() + 260;
+    agentToast.innerHTML = '已喚醒 <strong style="color:' + sq.agent.color + '">[' + sq.agent.name + ']</strong> ' + sq.agent.frames[0];
+  }
+
+  function getManhattanPos(sq, u) {
+    const x0 = sq.startCol * colW, y0 = sq.startRow * rowH;
+    const x1 = sq.endCol * colW, y1 = sq.endRow * rowH;
+    const dy = Math.abs(y1 - y0), dx = Math.abs(x1 - x0);
+    const split = dy / (dy + dx || 1);
+    if (u <= split) return { x: x0, y: y0 + (y1 - y0) * (split > 0 ? u / split : 1) };
+    return { x: x0 + (x1 - x0) * ((1 - split) > 0 ? (u - split) / (1 - split) : 1), y: y1 };
+  }
+
+  function drawGlobe(now, alpha) {
+    if (alpha <= 0.01) return;
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.34;
+    const rotY = now * 0.00038;
+    const cosT = Math.cos(0.24), sinT = Math.sin(0.24);
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3.3, 3.3]);
+    for (let m = 0; m < 20; m++) {
+      const lon = (m / 20) * Math.PI * 2 + rotY;
+      ctx.beginPath();
+      let avgZ = 0, pts = 0;
+      for (let s = 0; s <= 28; s++) {
+        const lat = -Math.PI / 2 + (s / 28) * Math.PI;
+        const x3 = Math.cos(lat) * Math.sin(lon);
+        const y3 = Math.sin(lat);
+        const z3 = Math.cos(lat) * Math.cos(lon);
+        const ry = y3 * cosT - z3 * sinT;
+        const rz = y3 * sinT + z3 * cosT;
+        avgZ += rz; pts++;
+        const px = cx + x3 * R, py = cy + ry * R;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      const depth = clamp((avgZ / pts + 1) * 0.5, 0, 1);
+      const a = alpha * (0.28 + 0.72 * Math.floor(depth * 8) / 8);
+      ctx.strokeStyle = "rgba(143,153,168," + a.toFixed(3) + ")";
+      ctx.stroke();
+    }
+    const lats = [-0.664, -0.478, -0.334, -0.157, 0, 0.157, 0.334, 0.478, 0.664];
+    for (const latNorm of lats) {
+      const lat = latNorm * (Math.PI / 2);
+      ctx.beginPath();
+      for (let s = 0; s <= 40; s++) {
+        const lon = (s / 40) * Math.PI * 2 + rotY;
+        const x3 = Math.cos(lat) * Math.sin(lon);
+        const y3 = Math.sin(lat);
+        const z3 = Math.cos(lat) * Math.cos(lon);
+        const ry = y3 * cosT - z3 * sinT;
+        const px = cx + x3 * R, py = cy + ry * R;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "rgba(181,189,201," + (alpha * 0.85).toFixed(3) + ")";
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const rOut = R + 16;
+    for (let deg = 0; deg < 360; deg += 3) {
+      const rad = (deg * Math.PI) / 180;
+      const len = deg % 45 === 0 ? 10 : deg % 15 === 0 ? 6 : 3;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(rad) * rOut, cy + Math.sin(rad) * rOut);
+      ctx.lineTo(cx + Math.cos(rad) * (rOut + len), cy + Math.sin(rad) * (rOut + len));
+      ctx.strokeStyle = "rgba(143,153,168," + (alpha * (deg % 15 === 0 ? 0.7 : 0.32)).toFixed(3) + ")";
+      ctx.stroke();
+    }
+    const targetAng = pointer.active ? Math.atan2(pointer.y * H - cy, pointer.x * W - cx) : -69 * Math.PI / 180;
+    pointer.angle += (targetAng - pointer.angle) * 0.1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOut + 14, pointer.angle - 0.35, pointer.angle + 0.35);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(28,29,31," + (alpha * 0.8).toFixed(3) + ")";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render(now) {
+    scrollProgress += (targetProgress - scrollProgress) * 0.12;
+    const tIntro = (now - introStart) / 1000;
+    const gridBuild = clamp(tIntro / 1.1, 0, 1);
+
+    pctLabel.textContent = Math.round(scrollProgress * 100) + "%";
+    phaseLabel.textContent = scrollProgress < 0.04 ? "開場格網" : scrollProgress < 0.62 ? "格網裂解" : "虛線球體";
+
+    const desiredIdx = scrollProgress >= 0.62 ? 2 : scrollProgress >= 0.3 ? 1 : 0;
+    if (desiredIdx !== sentenceIdx) startTypewriter(desiredIdx, true);
+
+    if (scrollProgress > 0.66 && !globeShown) { globeShown = true; shakeUntil = now + 240; }
+    else if (scrollProgress < 0.5) globeShown = false;
+
+    if (now < shakeUntil) {
+      if (now - shakeOffset.last > 30) {
+        const z = (shakeUntil - now) / 260;
+        shakeOffset.x = (Math.random() - 0.5) * 14 * z;
+        shakeOffset.y = (Math.random() - 0.5) * 14 * z;
+        shakeOffset.last = now;
+      }
+    } else { shakeOffset.x = 0; shakeOffset.y = 0; }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(shakeOffset.x, shakeOffset.y);
+
+    const fracture = easeInOutCubic(clamp(scrollProgress / 0.58, 0, 1));
+    const gridAlpha = gridBuild * (1 - fracture * 0.85);
+    if (gridAlpha > 0.01) {
+      ctx.font = '12px ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const isH = r % 3 === 0, isV = c % 6 === 0;
+          if (!isH && !isV) continue;
+          const reveal = clamp(gridBuild * 1.4 - (Math.abs(c - cols / 2) / cols + Math.abs(r - rows / 2) / rows) * 0.5, 0, 1);
+          if (reveal <= 0) continue;
+          const px = c * colW + colW * 0.5, py = r * rowH + rowH * 0.5;
+          let wave = 0;
+          if (pointer.active) {
+            const d = Math.hypot(px - pointer.x * W, py - pointer.y * H);
+            if (d < 90) wave = (1 - d / 90) * 0.35;
+          }
+          ctx.fillStyle = "rgba(181,189,201," + (gridAlpha * reveal * (0.52 + wave)).toFixed(3) + ")";
+          ctx.fillText(isH && isV ? "+" : isH ? "-" : "¦", px, py);
+        }
+      }
+    }
+
+    if (fracture > 0.02) {
+      ctx.font = '12px ui-monospace, "JetBrains Mono", Menlo, monospace';
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const driftAlpha = Math.sin(clamp(scrollProgress / 0.85, 0, 1) * Math.PI) * 0.55;
+      for (const g of driftGlyphs) {
+        if (now > g.nextSwap) {
+          g.ch = SCRAMBLE[Math.floor(Math.random() * SCRAMBLE.length)];
+          g.nextSwap = now + 500 + Math.random() * 2500;
+        }
+        const x = g.c * colW + g.side * fracture * g.drift * (W * 0.38);
+        const y = g.r * rowH + (g.r - rows / 2) * fracture * 2.4;
+        if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
+        ctx.fillStyle = "rgba(143,153,168," + driftAlpha.toFixed(3) + ")";
+        ctx.fillText(g.ch, x, y);
+      }
+    }
+
+    const sqFade = 1 - clamp((scrollProgress - 0.35) / 0.35, 0, 1);
+    if (sqFade > 0.01) {
+      for (const sq of squares) {
+        if (tIntro < sq.departAt - 0.28) continue;
+        if (tIntro < sq.departAt) {
+          ctx.font = "12px ui-monospace, Menlo, monospace";
+          ctx.fillStyle = "rgba(28,29,31," + (0.55 * sqFade).toFixed(3) + ")";
+          ctx.fillText(SCRAMBLE[Math.floor((now / 60) % SCRAMBLE.length)], sq.startCol * colW + 4, sq.startRow * rowH + 6);
+          continue;
+        }
+        const u = easeInOutCubic(clamp((tIntro - sq.departAt) / sq.duration, 0, 1));
+        const p = getManhattanPos(sq, u);
+        sq.curX = p.x; sq.curY = p.y;
+        if (u > 0.02 && u < 0.99) {
+          const t1 = getManhattanPos(sq, Math.max(0, u - 0.08));
+          const t2 = getManhattanPos(sq, Math.max(0, u - 0.04));
+          ctx.fillStyle = "rgba(28,29,31," + (0.2 * sqFade).toFixed(3) + ")";
+          ctx.fillRect(t1.x, t1.y, 5, 5);
+          ctx.fillStyle = "rgba(28,29,31," + (0.45 * sqFade).toFixed(3) + ")";
+          ctx.fillRect(t2.x, t2.y, 5, 5);
+        }
+        if (sq.awake && sq.agent) {
+          const frameIdx = Math.floor(((now - sq.wakeTime) / 1000) / sq.agent.dt) % sq.agent.frames.length;
+          ctx.font = "14px ui-monospace, Menlo, monospace";
+          ctx.fillStyle = sq.agent.color;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(sq.agent.frames[frameIdx], p.x + 3, p.y + 3);
+        } else {
+          ctx.fillStyle = sq.agent ? sq.agent.color : "rgba(28,29,31," + sqFade.toFixed(3) + ")";
+          ctx.fillRect(p.x, p.y, 5, 5);
+        }
+      }
+    }
+
+    drawGlobe(now, clamp((scrollProgress - 0.56) / 0.34, 0, 1));
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+
+  slider.addEventListener("input", () => { targetProgress = Number(slider.value) / 100; });
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    targetProgress = clamp(targetProgress + e.deltaY * 0.0007, 0, 1);
+    slider.value = String(Math.round(targetProgress * 100));
+  }, { passive: false });
+  stage.addEventListener("pointermove", (e) => {
+    const r = stage.getBoundingClientRect();
+    pointer.x = (e.clientX - r.left) / r.width;
+    pointer.y = (e.clientY - r.top) / r.height;
+    pointer.active = true;
+  });
+  stage.addEventListener("pointerleave", () => { pointer.active = false; });
+  stage.addEventListener("click", (e) => {
+    const r = stage.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, bestD = 36;
+    for (const sq of squares) {
+      if (!sq.agent) continue;
+      const d = Math.hypot(sq.curX - x, sq.curY - y);
+      if (d < bestD) { bestD = d; best = sq; }
+    }
+    if (best) wakeAgent(best);
+  });
+
+  replayBtn.addEventListener("click", replayIntro);
+  wakeBtn.addEventListener("click", () => wakeAgent(null));
+  window.addEventListener("resize", resize);
+  resize();
+  startTypewriter(0, false);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

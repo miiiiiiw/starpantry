@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>擬物觸感物理拆封與實體微互動</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fff5df;
+    --ink: #1e1b2e;
+    --muted: #6b6778;
+    --purple: #7c3aed;
+    --yellow: #facc15;
+    --stamp-green: #2d5244;
+    --stamp-red: #e63928;
+    --border: rgba(30,27,46,0.12);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .shell { height: 100%; width: 100%; display: flex; flex-direction: column; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.72); gap: 8px; flex-wrap: wrap;
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--muted);
+    font-size: 11.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .audio-btn {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    font-size: 11px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .audio-btn[aria-pressed="true"] { background: var(--purple); color: #fff; border-color: var(--purple); }
+
+  .stage {
+    position: relative; flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 14px; overflow: hidden;
+  }
+  .panel { display: none; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+  .panel.active { display: flex; }
+
+  /* Panel 1: Rip-it-open Foil Pouch */
+  .rip-heading {
+    font-size: clamp(20px, 3.6vw, 28px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #1e1b2e;
+    text-shadow: 0 2px 0 #fff;
+  }
+  .pouch-area {
+    position: relative;
+    width: min(260px, 78vw);
+    height: 290px;
+    user-select: none;
+    touch-action: none;
+  }
+  .pouch-body {
+    position: absolute;
+    inset: 44px 0 0 0;
+    border-radius: 6px 6px 14px 14px;
+    background:
+      linear-gradient(112deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.04) 24%, rgba(255,255,255,0.22) 48%, rgba(0,0,0,0.12) 72%, rgba(255,255,255,0.26) 100%),
+      linear-gradient(180deg, #8b5cf6 0%, #6d28d9 55%, #5b21b6 100%);
+    box-shadow: 0 20px 36px rgba(91, 33, 182, 0.28), inset 0 1px 0 rgba(255,255,255,0.5);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden;
+    transition: transform 280ms cubic-bezier(0.22,1,0.36,1);
+  }
+  .pouch-logo {
+    font-size: 40px; font-weight: 900; letter-spacing: 0.02em;
+    color: var(--yellow);
+    -webkit-text-stroke: 2.5px #2e1065;
+    text-shadow: 0 4px 0 #2e1065;
+    margin-bottom: 6px;
+  }
+  .pouch-sub {
+    font-size: 11.5px; color: rgba(255,255,255,0.88);
+    background: rgba(46,16,101,0.4); padding: 3px 10px; border-radius: 999px;
+  }
+  .pouch-top {
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 48px;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.18) 0 4px, transparent 4px 8px),
+      linear-gradient(180deg, #7c3aed, #6d28d9);
+    border-radius: 6px 6px 0 0;
+    border-bottom: 2px dashed rgba(255,255,255,0.85);
+    transform-origin: right bottom;
+    transition: transform 420ms cubic-bezier(0.22,1,0.36,1), opacity 320ms ease;
+    z-index: 3;
+  }
+  .pouch-top.torn {
+    transform: translate(55px, -38px) rotate(19deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tear-progress {
+    position: absolute; top: 44px; left: 0; height: 4px; width: 0%;
+    background: #fef08a; box-shadow: 0 0 8px #facc15; z-index: 4;
+  }
+  .pull-tab {
+    position: absolute;
+    top: 23px; left: -14px;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fef08a, #facc15 65%, #eab308);
+    border: 3px solid #fff;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.22);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 16px; color: #1e1b2e;
+    cursor: grab; z-index: 6;
+  }
+  .pull-tab:active { cursor: grabbing; transform: scale(1.06); }
+  .surprise {
+    position: absolute;
+    left: 50%; top: 52px;
+    transform: translate(-50%, 30px) scale(0.4);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 2;
+    transition: transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease;
+    text-align: center;
+  }
+  .surprise.popped {
+    transform: translate(-50%, -44px) scale(1);
+    opacity: 1;
+  }
+  .surprise-badge {
+    width: 78px; height: 78px; border-radius: 50%;
+    background: linear-gradient(135deg, #34d399, #06b6d4);
+    border: 4px solid #fff;
+    box-shadow: 0 12px 24px rgba(6,182,212,0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px; margin: 0 auto;
+  }
+  .confetti-cv {
+    position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; z-index: 7;
+  }
+
+  /* Panel 2: Vintage 3D Stamp + Boarding Pass + Mechanical Switch */
+  .tactile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    width: min(680px, 100%);
+    align-items: center;
+  }
+  @media (max-width: 560px) {
+    .tactile-grid { grid-template-columns: 1fr; gap: 12px; }
+  }
+  .stamp-scene { perspective: 900px; display: flex; justify-content: center; }
+  .stamp-card {
+    position: relative;
+    width: 240px; height: 170px;
+    background: #f5efe0;
+    padding: 10px;
+    border-radius: 4px;
+    box-shadow: 0 14px 28px rgba(0,0,0,0.16);
+    transform-style: preserve-3d;
+    transition: transform 240ms cubic-bezier(0.22,1,0.36,1), box-shadow 240ms ease;
+    cursor: pointer;
+  }
+  .stamp-inner {
+    position: relative; width: 100%; height: 100%;
+    background: var(--stamp-green);
+    overflow: hidden;
+    transform-style: preserve-3d;
+  }
+  .stamp-sun {
+    position: absolute; right: 34px; top: 34px; width: 52px; height: 52px;
+    border-radius: 50%; background: var(--stamp-red);
+    transform: translateZ(16px);
+  }
+  .stamp-mount {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(135deg, transparent 58%, #d9a05b 58.2%, #d9a05b 100%),
+      linear-gradient(218deg, transparent 52%, #234237 52.2%, #234237 100%);
+    transform: translateZ(26px);
+  }
+  .stamp-mark {
+    position: absolute; right: 14px; top: 18px; width: 64px; height: 64px;
+    border-radius: 50%; border: 2px solid rgba(20,25,22,0.72);
+    display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, Menlo, monospace; font-size: 9px; font-weight: 700;
+    color: rgba(20,25,22,0.78); letter-spacing: 0.08em;
+    transform: translateZ(44px) rotate(-14deg);
+  }
+
+  .boarding-card {
+    background: #f8f9fb;
+    border: 1px solid rgba(30,27,46,0.1);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 12px 24px rgba(0,0,0,0.08);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .bp-top { display: flex; align-items: center; justify-content: space-between; }
+  .bp-code { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+  .bp-city { font-size: 11px; color: var(--muted); }
+  .bp-meta { display: flex; gap: 18px; font-size: 12px; border-bottom: 1.5px dashed #d4d7df; padding-bottom: 10px; }
+  .bp-meta small { display: block; font-size: 10px; color: var(--muted); }
+  .bp-foot { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; }
+
+  /* Physical Mechanical Toggle */
+  .mech-toggle {
+    appearance: none;
+    position: relative;
+    width: 56px; height: 30px;
+    border-radius: 999px;
+    border: 1px solid rgba(0,0,0,0.18);
+    background: linear-gradient(180deg, #d4d7df, #eceef2);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.18);
+    cursor: pointer;
+    transition: background 220ms ease;
+  }
+  .mech-toggle::after {
+    content: "";
+    position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: linear-gradient(180deg, #fff, #e5e7eb);
+    box-shadow: 0 3px 6px rgba(0,0,0,0.24);
+    transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .mech-toggle[aria-pressed="true"] {
+    background: linear-gradient(180deg, #16a34a, #22c55e);
+  }
+  .mech-toggle[aria-pressed="true"]::after {
+    transform: translateX(26px);
+  }
+
+  .controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 16px; border-top: 1px solid var(--border); background: rgba(255,255,255,0.85);
+  }
+  .status { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); }
+  .status strong { color: var(--ink); }
+  .btn {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    font-size: 11.5px; padding: 4px 11px; border-radius: 999px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="tabs" role="tablist">
+      <button class="tab" data-tab="pouch" aria-selected="true">鋁箔盲袋拆封</button>
+      <button class="tab" data-tab="stamp" aria-selected="false">3D 郵票 × 登機證</button>
+    </div>
+    <button class="audio-btn" id="audioBtn" type="button" aria-pressed="false">實體音效：關</button>
+  </div>
+
+  <div class="stage">
+    <canvas class="confetti-cv" id="confettiCv"></canvas>
+
+    <div class="panel active" id="panelPouch">
+      <div class="rip-heading" id="ripHeading">Rip it open!</div>
+      <div class="pouch-area" id="pouchArea">
+        <div class="surprise" id="surprise">
+          <div class="surprise-badge">🐰</div>
+        </div>
+        <div class="pouch-top" id="pouchTop"></div>
+        <div class="tear-progress" id="tearBar"></div>
+        <div class="pull-tab" id="pullTab" title="向右拖曳撕開">⇄</div>
+        <div class="pouch-body" id="pouchBody">
+          <div class="pouch-logo">MIMO</div>
+          <div class="pouch-sub">向右拖拉黃色拉環撕開</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelStamp">
+      <div class="tactile-grid">
+        <div class="stamp-scene">
+          <div class="stamp-card" id="stampCard">
+            <div class="stamp-inner">
+              <div class="stamp-sun"></div>
+              <div class="stamp-mount"></div>
+              <div class="stamp-mark">AIR MAIL</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="boarding-card">
+          <div class="bp-top">
+            <div>
+              <div class="bp-code">HND</div>
+              <div class="bp-city">Tokyo Haneda</div>
+            </div>
+            <svg width="128" height="38" viewBox="0 0 128 38" fill="none">
+              <path id="flightArc" d="M 8 30 Q 64 2 118 16" stroke="#1e1b2e" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.45"/>
+              <circle cx="8" cy="30" r="2.5" fill="#1e1b2e"/>
+              <g id="planeIcon">
+                <path d="M-6,-2 L2,-2 L6,0 L2,2 L-6,2 L-4,0 Z" fill="#1e1b2e"/>
+                <path d="M-1,-6 L2,-1 L-1,0 Z M-1,6 L2,1 L-1,0 Z" fill="#1e1b2e"/>
+              </g>
+            </svg>
+          </div>
+          <div class="bp-meta">
+            <div><small>Date</small><strong>16 Nov</strong></div>
+            <div><small>Boarding</small><strong>10:35</strong></div>
+            <div><small>Gate</small><strong>B14</strong></div>
+          </div>
+          <div class="bp-foot">
+            <span>實體機械開關</span>
+            <button class="mech-toggle" id="mechToggle" type="button" aria-pressed="false" aria-label="實體機械開關"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="status" id="statusText"><strong>未拆封</strong> · 按住黃色拉環向右拖曳至 82%</div>
+    <button class="btn" id="resetBtn" type="button">重新封口</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+  const panelPouch = document.getElementById("panelPouch");
+  const panelStamp = document.getElementById("panelStamp");
+  const audioBtn = document.getElementById("audioBtn");
+  const statusText = document.getElementById("statusText");
+  const resetBtn = document.getElementById("resetBtn");
+
+  // Gentle Web Audio synth (off by default)
+  let soundOn = false, audioCtx = null;
+  function playClick(freq, dur) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  audioBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    audioBtn.setAttribute("aria-pressed", String(soundOn));
+    audioBtn.textContent = soundOn ? "實體音效：開" : "實體音效：關";
+    playClick(520, 0.05);
+  });
+
+  tabs.forEach(t => t.addEventListener("click", () => {
+    const k = t.dataset.tab;
+    tabs.forEach(b => b.setAttribute("aria-selected", String(b === t)));
+    panelPouch.classList.toggle("active", k === "pouch");
+    panelStamp.classList.toggle("active", k === "stamp");
+    statusText.innerHTML = k === "pouch"
+      ? "<strong>鋁箔盲袋</strong> · 向右拖拉黃色拉環即可撕開"
+      : "<strong>3D 郵票 × 登機證</strong> · 移動滑鼠傾斜郵票，點擊實體機械開關";
+  }));
+
+  // Foil pouch drag-to-tear
+  const pouchArea = document.getElementById("pouchArea");
+  const pouchTop = document.getElementById("pouchTop");
+  const pouchBody = document.getElementById("pouchBody");
+  const pullTab = document.getElementById("pullTab");
+  const tearBar = document.getElementById("tearBar");
+  const surprise = document.getElementById("surprise");
+  const ripHeading = document.getElementById("ripHeading");
+
+  let dragging = false, torn = false, tearRatio = 0, lastTickRatio = 0;
+
+  // Confetti physics
+  const cCv = document.getElementById("confettiCv");
+  const cCtx = cCv.getContext("2d");
+  let particles = [];
+  function spawnConfetti() {
+    const r = cCv.parentElement.getBoundingClientRect();
+    cCv.width = r.width; cCv.height = r.height;
+    const colors = ["#facc15", "#7c3aed", "#34d399", "#fb7185", "#38bdf8"];
+    for (let i = 0; i < 42; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+      const spd = 220 + Math.random() * 260;
+      particles.push({
+        x: r.width / 2, y: r.height * 0.42,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10,
+        color: colors[i % colors.length], size: 5 + Math.random() * 4, life: 1
+      });
+    }
+  }
+
+  function openPouch() {
+    torn = true; dragging = false; tearRatio = 1;
+    pouchTop.classList.add("torn");
+    pullTab.style.opacity = "0";
+    pullTab.style.pointerEvents = "none";
+    tearBar.style.width = "100%";
+    pouchBody.style.transform = "scale(1.03) rotate(-1.5deg)";
+    surprise.classList.add("popped");
+    ripHeading.textContent = "Opened! 🎉";
+    statusText.innerHTML = "<strong>已拆封！</strong> · 點擊「重新封口」可再玩一次";
+    playClick(740, 0.12);
+    spawnConfetti();
+  }
+
+  function resetPouch() {
+    torn = false; dragging = false; tearRatio = 0; lastTickRatio = 0;
+    pouchTop.classList.remove("torn");
+    pouchTop.style.transform = "";
+    pullTab.style.left = "-14px";
+    pullTab.style.opacity = "1";
+    pullTab.style.pointerEvents = "auto";
+    tearBar.style.width = "0%";
+    pouchBody.style.transform = "";
+    surprise.classList.remove("popped");
+    ripHeading.textContent = "Rip it open!";
+    statusText.innerHTML = "<strong>未拆封</strong> · 按住黃色拉環向右拖曳至 82%";
+  }
+
+  pullTab.addEventListener("pointerdown", (e) => {
+    if (torn) return;
+    dragging = true;
+    pullTab.setPointerCapture(e.pointerId);
+  });
+  pullTab.addEventListener("pointermove", (e) => {
+    if (!dragging || torn) return;
+    const rect = pouchArea.getBoundingClientRect();
+    const raw = (e.clientX - rect.left) / rect.width;
+    // Tactile resistance curve
+    tearRatio = Math.max(0, Math.min(1, raw));
+    const x = -14 + tearRatio * (rect.width - 14);
+    pullTab.style.left = x + "px";
+    tearBar.style.width = (tearRatio * 100).toFixed(1) + "%";
+    pouchTop.style.transform = "rotate(" + (tearRatio * 7).toFixed(1) + "deg) translateY(" + (-tearRatio * 6).toFixed(1) + "px)";
+    pouchBody.style.transform = "skewX(" + (-tearRatio * 2.5).toFixed(1) + "deg)";
+    statusText.innerHTML = "<strong>撕開中 " + Math.round(tearRatio * 100) + "%</strong> · 繼續向右拉！";
+    if (Math.abs(tearRatio - lastTickRatio) > 0.12) {
+      lastTickRatio = tearRatio;
+      playClick(320 + tearRatio * 220, 0.03);
+    }
+    if (tearRatio >= 0.82) openPouch();
+  });
+  pullTab.addEventListener("pointerup", () => {
+    if (!dragging || torn) return;
+    dragging = false;
+    if (tearRatio < 0.82) resetPouch();
+  });
+  resetBtn.addEventListener("click", resetPouch);
+
+  // 3D Stamp tilt
+  const stampCard = document.getElementById("stampCard");
+  stampCard.addEventListener("pointermove", (e) => {
+    const r = stampCard.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+    stampCard.style.transform = "rotateX(" + (-ny * 12).toFixed(1) + "deg) rotateY(" + (nx * 14).toFixed(1) + "deg) translateY(-5px)";
+    stampCard.style.boxShadow = (-nx * 12).toFixed(0) + "px " + (18 - ny * 8).toFixed(0) + "px 34px rgba(0,0,0,0.22)";
+  });
+  stampCard.addEventListener("pointerleave", () => {
+    stampCard.style.transform = "";
+    stampCard.style.boxShadow = "";
+  });
+
+  // Mechanical toggle
+  const mechToggle = document.getElementById("mechToggle");
+  mechToggle.addEventListener("click", () => {
+    const on = mechToggle.getAttribute("aria-pressed") !== "true";
+    mechToggle.setAttribute("aria-pressed", String(on));
+    playClick(on ? 640 : 420, 0.05);
+    statusText.innerHTML = "<strong>機械開關</strong> · " + (on ? "已開啟 (ON)" : "已關閉 (OFF)");
+  });
+
+  // Animate boarding-pass plane & confetti
+  const planeIcon = document.getElementById("planeIcon");
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    // Quadratic bezier flight arc: M 8 30 Q 64 2 118 16
+    const u = ((now / 2400) % 1);
+    const inv = 1 - u;
+    const px = inv * inv * 8 + 2 * inv * u * 64 + u * u * 118;
+    const py = inv * inv * 30 + 2 * inv * u * 2 + u * u * 16;
+    const dx = 2 * inv * (64 - 8) + 2 * u * (118 - 64);
+    const dy = 2 * inv * (2 - 30) + 2 * u * (16 - 2);
+    const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    planeIcon.setAttribute("transform", "translate(" + px.toFixed(1) + "," + py.toFixed(1) + ") rotate(" + deg.toFixed(1) + ")");
+
+    if (particles.length) {
+      cCtx.clearRect(0, 0, cCv.width, cCv.height);
+      for (const p of particles) {
+        p.vy += 640 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.rot += p.vr * dt; p.life -= dt * 0.75;
+        if (p.life <= 0) continue;
+        cCtx.save();
+        cCtx.translate(p.x, p.y); cCtx.rotate(p.rot);
+        cCtx.globalAlpha = Math.max(0, p.life);
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        cCtx.restore();
+      }
+      particles = particles.filter(p => p.life > 0);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

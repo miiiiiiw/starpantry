@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>球體變形透視道路（ArchitectureOutro）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #ffffff; --ink: #1c1d1f; --muted: #717a88; --border: #e4e7ec; }
+  html, body {
+    height: 100%; width: 100%; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .shell { height: 100%; width: 100%; display: flex; flex-direction: column; }
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .cta-overlay {
+    position: absolute; top: 9%; left: 50%; transform: translateX(-50%);
+    width: min(560px, calc(100% - 28px)); text-align: center; pointer-events: none;
+    transition: opacity 300ms ease;
+  }
+  .cta-title {
+    font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 4.2vw, 38px);
+    font-weight: 400; line-height: 1.14; letter-spacing: -0.025em; color: var(--ink);
+    white-space: pre-line; min-height: 2.4em;
+  }
+  .cta-title .cur {
+    display: inline-block; width: 0.45em; height: 0.06em; background: var(--ink);
+    vertical-align: baseline; margin-left: 0.1em; animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+  .cta-btns {
+    margin: 18px auto 0; max-width: 420px; display: grid; grid-template-columns: 1fr 1fr;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.92);
+    opacity: 0; transition: opacity 500ms ease; pointer-events: auto;
+  }
+  .cta-btns.show { opacity: 1; }
+  .cta-btns button {
+    appearance: none; border: 0; background: transparent; color: var(--ink);
+    font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 11px;
+    letter-spacing: 0.08em; text-transform: uppercase; height: 46px; cursor: pointer;
+    transition: background 150ms ease;
+  }
+  .cta-btns button + button { border-left: 1px solid var(--border); }
+  .cta-btns button:hover { background: #f4f5f7; }
+  .controls {
+    display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+    border-top: 1px solid var(--border); background: #fff; flex-wrap: wrap; z-index: 2;
+  }
+  .readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    color: var(--muted); min-width: 132px;
+  }
+  .readout strong { color: var(--ink); }
+  .controls input[type="range"] { flex: 1; min-width: 110px; accent-color: var(--ink); cursor: pointer; }
+  .btn {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    font-size: 11.5px; padding: 5px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  }
+  .btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="cta-overlay" id="ctaOverlay">
+      <div class="cta-title" id="ctaTitle"></div>
+      <div class="cta-btns" id="ctaBtns">
+        <button type="button" id="talkBtn">TALK TO US</button>
+        <button type="button" id="startBtn">GET STARTED</button>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="readout"><strong id="stageTag">球體變形</strong> · <span id="valTag">2.30 / 2.9</span></div>
+    <input id="runwaySlider" type="range" min="0" max="290" value="230" step="1" aria-label="跑道時間軸">
+    <button class="btn" id="playBtn" type="button" aria-pressed="true">自動流動：開</button>
+    <button class="btn" id="replayBtn" type="button">從頭播放</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const slider = document.getElementById("runwaySlider");
+  const stageTag = document.getElementById("stageTag");
+  const valTag = document.getElementById("valTag");
+  const playBtn = document.getElementById("playBtn");
+  const replayBtn = document.getElementById("replayBtn");
+  const ctaOverlay = document.getElementById("ctaOverlay");
+  const ctaTitle = document.getElementById("ctaTitle");
+  const ctaBtns = document.getElementById("ctaBtns");
+
+  const FULL_TITLE = "There has never been a better\ntime to be unreasonably\nambitious";
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  let W = 900, H = 460, dpr = 1;
+  let timeline = 2.3, targetTime = 2.3, autoFlow = true, autoRunway = false;
+  let flowTime = 0, ctaShown = false, ctaTypedChars = 0, ctaRevealAt = 0;
+
+  const NODES = [
+    { lane: -3.5, offset: 0.12, size: 12 },
+    { lane: -1.5, offset: 0.45, size: 18 },
+    { lane: 0.0,  offset: 0.22, size: 10 },
+    { lane: 1.5,  offset: 0.68, size: 22 },
+    { lane: 3.5,  offset: 0.34, size: 14 },
+    { lane: 4.5,  offset: 0.82, size: 26 }
+  ];
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    W = Math.max(300, Math.floor(r.width));
+    H = Math.max(240, Math.floor(r.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  let last = performance.now();
+  function render(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (autoRunway) {
+      targetTime += dt * 0.55;
+      if (targetTime >= 2.9) { targetTime = 2.9; autoRunway = false; }
+      slider.value = String(Math.round(targetTime * 100));
+    }
+    timeline += (targetTime - timeline) * 0.14;
+    valTag.textContent = timeline.toFixed(2) + " / 2.9";
+
+    if (timeline < 1.05) stageTag.textContent = "球體升起";
+    else if (timeline < 1.85) stageTag.textContent = "經緯變形";
+    else if (timeline < 2.1) stageTag.textContent = "道路流動";
+    else stageTag.textContent = "透視道路 + CTA";
+
+    if (timeline >= 1.85) { if (autoFlow) flowTime += dt; } else { flowTime = 0; }
+
+    if (timeline >= 2.1) {
+      ctaOverlay.style.opacity = "1";
+      if (!ctaShown) { ctaShown = true; ctaRevealAt = now; ctaTypedChars = 0; }
+      const elapsed = (now - ctaRevealAt) / 1000;
+      const chars = Math.min(FULL_TITLE.length, Math.floor(elapsed / 0.016));
+      if (chars !== ctaTypedChars || ctaTitle.innerHTML === "") {
+        ctaTypedChars = chars;
+        ctaTitle.innerHTML = FULL_TITLE.slice(0, chars).replace(/\n/g, "<br>") + '<span class="cur"></span>';
+      }
+      ctaBtns.classList.toggle("show", elapsed > 0.5);
+    } else {
+      ctaShown = false; ctaOverlay.style.opacity = "0"; ctaBtns.classList.remove("show");
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    const uRise = clamp(timeline / 1.0, 0, 1);
+    const parallaxY = 0.25 * H * (1 - easeOut(uRise));
+    const approachScale = 0.85 + 0.15 * easeOut(uRise);
+    const turnRad = ((40 * (1 - easeOut(uRise))) * Math.PI) / 180;
+    const uMorph = easeInOut(clamp((timeline - 1.05) / 0.8, 0, 1));
+    const zoom = 1 + 0.4 * easeOut(clamp((timeline - 1.05) / 0.8, 0, 1));
+
+    const cx = W * 0.5, globeCy = H * 0.56 + parallaxY, horizonY = H * 0.64;
+    const R = Math.min(W, H) * 0.34 * approachScale * zoom, roadBottomY = H + 24;
+
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3.33, 3.33]);
+    for (let m = 0; m < 18; m++) {
+      const laneNorm = (m / 17) * 2 - 1;
+      const lon = laneNorm * Math.PI * 0.88 + turnRad;
+      ctx.beginPath();
+      for (let s = 0; s <= 32; s++) {
+        const k = s / 32, lat = -Math.PI * 0.5 + k * Math.PI * 0.95;
+        const sx = cx + Math.cos(lat) * Math.sin(lon) * R;
+        const sy = globeCy + Math.sin(lat) * R * 0.92;
+        const depth = Math.pow(k, 1.85);
+        const rx = cx + laneNorm * W * 1.18 * depth;
+        const ry = horizonY + (roadBottomY - horizonY) * depth;
+        const px = sx + (rx - sx) * uMorph, py = sy + (ry - sy) * uMorph;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "rgba(143,153,168," + (0.45 + 0.3 * (1 - Math.abs(laneNorm))).toFixed(3) + ")";
+      ctx.stroke();
+    }
+
+    const flowBlend = clamp((timeline - 1.85) / 0.05, 0, 1);
+    const shift = (flowTime / 1.4) % 1;
+    for (let r = 1; r <= 16; r++) {
+      const k = (r / 16) * (1 - flowBlend) + ((r - 1 + shift) / 16) * flowBlend;
+      const lat = -Math.PI * 0.48 + k * Math.PI * 0.92;
+      const depth = Math.pow(k, 2.25);
+      ctx.beginPath();
+      for (let s = 0; s <= 28; s++) {
+        const laneNorm = (s / 28) * 2 - 1, lon = laneNorm * Math.PI * 0.88 + turnRad;
+        const sx = cx + Math.cos(lat) * Math.sin(lon) * R;
+        const sy = globeCy + Math.sin(lat) * R * 0.92;
+        const rx = cx + laneNorm * W * 1.18 * depth;
+        const ry = horizonY + (roadBottomY - horizonY) * depth;
+        const px = sx + (rx - sx) * uMorph, py = sy + (ry - sy) * uMorph;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "rgba(143,153,168," + (0.2 + 0.55 * depth).toFixed(3) + ")";
+      ctx.stroke();
+    }
+
+    ctx.setLineDash([]);
+    for (let i = 0; i < NODES.length; i++) {
+      const n = NODES[i], appear = clamp((timeline - (1.75 + 0.03 * i)) / 0.15, 0, 1);
+      if (appear <= 0) continue;
+      const k = (n.offset + flowTime / 5.6) % 1, depth = Math.pow(k, 2.15);
+      const px = cx + (n.lane / 5.2) * W * 0.95 * depth;
+      const py = horizonY + (roadBottomY - horizonY) * depth;
+      const box = Math.max(5, n.size * (0.3 + 0.85 * depth) * (0.4 + 0.6 * appear));
+      const inner = Math.max(2.5, box * 0.54);
+      ctx.globalAlpha = appear * clamp(depth * 2.4, 0.15, 1);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(px - box / 2, py - box / 2, box, box);
+      ctx.strokeStyle = "#1c1d1f"; ctx.lineWidth = 1; ctx.strokeRect(px - box / 2, py - box / 2, box, box);
+      ctx.fillStyle = "#1c1d1f"; ctx.fillRect(px - inner / 2, py - inner / 2, inner, inner);
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+    requestAnimationFrame(render);
+  }
+
+  slider.addEventListener("input", () => { autoRunway = false; targetTime = Number(slider.value) / 100; });
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault(); autoRunway = false;
+    targetTime = clamp(targetTime + e.deltaY * 0.0022, 0, 2.9);
+    slider.value = String(Math.round(targetTime * 100));
+  }, { passive: false });
+  playBtn.addEventListener("click", () => {
+    autoFlow = !autoFlow;
+    playBtn.setAttribute("aria-pressed", String(autoFlow));
+    playBtn.textContent = autoFlow ? "自動流動：開" : "自動流動：關";
+  });
+  replayBtn.addEventListener("click", () => {
+    timeline = 0; targetTime = 0; slider.value = "0"; flowTime = 0; ctaShown = false; autoRunway = true;
+  });
+  document.getElementById("talkBtn").addEventListener("click", () => { stageTag.textContent = "已點：Talk to us"; });
+  document.getElementById("startBtn").addEventListener("click", () => { stageTag.textContent = "已點：Get started"; });
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

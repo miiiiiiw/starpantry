@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Five Reasons 彈簧跟隨互動牆＋吸底章節導覽列</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --ink: #101010;
+    --muted: #717a88;
+    --line: #e4e7ec;
+    --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .shell {
+    height: 100%; width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px 8px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .eyebrow {
+    font-size: 12.5px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 6px; height: 6px;
+    background: var(--ink);
+    display: inline-block;
+  }
+  .mode-btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 10.5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .mode-btn[aria-pressed="true"] { background: #101010; color: #fff; border-color: #101010; }
+
+  .reasons-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 4px 20px 10px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    cursor: default;
+  }
+  .row {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+  }
+  .row:last-of-type { border-bottom: 0; }
+  .reason {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 clamp(10px, 2.5vw, 24px);
+    gap: 6px;
+    transition: transform 500ms var(--ease);
+    user-select: none;
+  }
+  .row-3 .reason { justify-content: center; }
+  .reason .word {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: clamp(28px, 7.2vw, 66px);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    opacity: 0.2;
+    transition: opacity 200ms ease-out;
+  }
+  .reason .num {
+    align-self: flex-start;
+    margin-top: clamp(8px, 2vh, 18px);
+    font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    color: var(--ink);
+    opacity: 0.22;
+    transition: opacity 200ms ease-out;
+  }
+  .reason.is-active {
+    transform: translateX(calc(var(--slide, 1) * 14px));
+  }
+  .reason.is-active .word,
+  .reason.is-active .num {
+    opacity: 1;
+  }
+  .divider-v {
+    width: 1px;
+    align-self: stretch;
+    background: var(--line);
+    transition: transform 500ms var(--ease);
+  }
+  .pleat {
+    display: flex;
+    gap: 4px;
+    align-self: stretch;
+    padding: 0 4px;
+  }
+  .pleat i {
+    display: block;
+    width: 1px;
+    height: 100%;
+    background: rgba(228, 231, 236, 0.75);
+  }
+  @media (max-width: 520px) {
+    .pleat { display: none; }
+    .reasons-wrap { margin: 4px 12px 8px; }
+  }
+
+  .follow-card {
+    position: absolute;
+    left: 0; top: 0;
+    width: min(296px, calc(100% - 24px));
+    background: #101010;
+    color: #fff;
+    border-radius: 4px;
+    padding: 11px 13px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 150ms ease;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.18);
+    z-index: 5;
+  }
+  .follow-card.visible { opacity: 1; }
+  .follow-card .fc-title {
+    font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: #ffffff;
+    margin-bottom: 5px;
+  }
+  .follow-card .fc-body {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #8f99a8;
+  }
+
+  .chapter-nav {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--line);
+    background: #f8f9fb;
+    transition: background 250ms ease, border-color 250ms ease;
+  }
+  .chapter-nav.dark {
+    background: #141518;
+    border-top-color: rgba(255,255,255,0.12);
+  }
+  .chapter-indicator {
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: calc(100% / 3);
+    background: #101010;
+    transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), background 250ms ease;
+    pointer-events: none;
+  }
+  .chapter-nav.dark .chapter-indicator {
+    background: #ffffff;
+  }
+  .chapter-btn {
+    position: relative;
+    z-index: 1;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    height: 40px;
+    font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #525866;
+    cursor: pointer;
+    transition: color 220ms ease;
+    white-space: nowrap;
+  }
+  .chapter-btn span { color: #98a2b3; margin-left: 4px; }
+  .chapter-btn[aria-current="location"] { color: #ffffff; }
+  .chapter-btn[aria-current="location"] span { color: #b5bdc9; }
+  .chapter-nav.dark .chapter-btn { color: #8b93a1; }
+  .chapter-nav.dark .chapter-btn[aria-current="location"] { color: #101010; }
+  .chapter-nav.dark .chapter-btn[aria-current="location"] span { color: #525866; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top-bar">
+    <div class="eyebrow">There are five reasons why:</div>
+    <button class="mode-btn" id="darkNavBtn" type="button" aria-pressed="false">導覽列深色段預覽</button>
+  </div>
+
+  <div class="reasons-wrap" id="reasonsWrap">
+    <div class="row row-1">
+      <div class="reason is-active" data-idx="0" style="--slide:-1"><span class="word">Scale</span><span class="num">[01]</span></div>
+      <div class="divider-v" id="div1"></div>
+      <div class="reason" data-idx="1" style="--slide:1"><span class="word">Context</span><span class="num">[02]</span></div>
+      <div class="pleat"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="row row-2">
+      <div class="reason" data-idx="2" style="--slide:-1"><span class="word">Interface</span><span class="num">[03]</span></div>
+      <div class="divider-v" id="div2"></div>
+      <div class="reason" data-idx="3" style="--slide:1"><span class="word">Language</span><span class="num">[04]</span></div>
+      <div class="pleat"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="row row-3">
+      <div class="pleat"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="reason" data-idx="4" style="--slide:1"><span class="word">Permissions</span><span class="num">[05]</span></div>
+    </div>
+
+    <div class="follow-card visible" id="followCard">
+      <div class="fc-title" id="fcTitle">[Scale]</div>
+      <div class="fc-body" id="fcBody">For every one record a human might check, an agent can read thousands. Software built for human traffic can't carry that load.</div>
+    </div>
+  </div>
+
+  <nav class="chapter-nav" id="chapterNav" aria-label="Chapters">
+    <div class="chapter-indicator" id="chapterInd"></div>
+    <button class="chapter-btn" data-ch="0" aria-current="location">STORY<span>[01]</span></button>
+    <button class="chapter-btn" data-ch="1">ARCHITECTURE<span>[02]</span></button>
+    <button class="chapter-btn" data-ch="2">LAUNCH<span>[03]</span></button>
+  </nav>
+</div>
+
+<script>
+(() => {
+  const DATA = [
+    { key: "Scale", body: "For every one record a human might check, an agent can read thousands. Software built for human traffic can't carry that load." },
+    { key: "Context", body: "Rich relationship history exceeds rigid tables. Agents need live unified context instead of fragmented silos." },
+    { key: "Interface", body: "Humans click buttons; agents invoke structured tools. One system must expose both without compromise." },
+    { key: "Language", body: "Natural language meets deterministic schemas so queries stay fast, typed, and auditable at scale." },
+    { key: "Permissions", body: "Every agent action inherits fine-grained object and field guardrails — never blanket admin tokens." }
+  ];
+
+  const wrap = document.getElementById("reasonsWrap");
+  const card = document.getElementById("followCard");
+  const fcTitle = document.getElementById("fcTitle");
+  const fcBody = document.getElementById("fcBody");
+  const reasonEls = Array.from(document.querySelectorAll(".reason"));
+  const div1 = document.getElementById("div1");
+  const div2 = document.getElementById("div2");
+  const chapterNav = document.getElementById("chapterNav");
+  const chapterInd = document.getElementById("chapterInd");
+  const chapterBtns = Array.from(document.querySelectorAll(".chapter-btn"));
+  const darkNavBtn = document.getElementById("darkNavBtn");
+
+  let activeIdx = 0;
+  // Spring state (stiffness 300, damping 20, mass 0.5)
+  let pos = { x: 96, y: 74 };
+  let vel = { x: 0, y: 0 };
+  let target = { x: 96, y: 74 };
+  let pointerInside = false;
+
+  function setActive(idx) {
+    activeIdx = idx;
+    reasonEls.forEach((el, i) => el.classList.toggle("is-active", i === idx));
+    fcTitle.textContent = "[" + DATA[idx].key + "]";
+    fcBody.textContent = DATA[idx].body;
+    // Shift hairline dividers to follow active word
+    div1.style.transform = idx === 0 ? "translateX(-8px)" : idx === 1 ? "translateX(8px)" : "translateX(0)";
+    div2.style.transform = idx === 2 ? "translateX(-8px)" : idx === 3 ? "translateX(8px)" : "translateX(0)";
+  }
+
+  function updateTargetFromCoords(mx, my) {
+    const r = wrap.getBoundingClientRect();
+    const cw = card.offsetWidth || 280;
+    const ch = card.offsetHeight || 86;
+    const a = Math.max(0, Math.min(1, mx / r.width));
+    const tx = Math.max(8, Math.min(r.width - cw - 8, mx + 16 - a * (cw + 32)));
+    const ty = Math.max(8, Math.min(r.height - ch - 8, my + 16));
+    target.x = tx;
+    target.y = ty;
+    // Zone hit-test (3 rows, split at horizontal midpoints)
+    const row = my < r.height / 3 ? 0 : my < (r.height * 2) / 3 ? 1 : 2;
+    let idx = 4;
+    if (row === 0) idx = mx < r.width * 0.44 ? 0 : 1;
+    else if (row === 1) idx = mx < r.width * 0.48 ? 2 : 3;
+    setActive(idx);
+  }
+
+  wrap.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "touch") return;
+    pointerInside = true;
+    card.classList.add("visible");
+    const r = wrap.getBoundingClientRect();
+    updateTargetFromCoords(e.clientX - r.left, e.clientY - r.top);
+    pos.x = target.x; pos.y = target.y;
+  });
+
+  wrap.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    pointerInside = true;
+    card.classList.add("visible");
+    const r = wrap.getBoundingClientRect();
+    updateTargetFromCoords(e.clientX - r.left, e.clientY - r.top);
+  });
+
+  wrap.addEventListener("pointerleave", () => {
+    pointerInside = false;
+  });
+
+  wrap.addEventListener("click", (e) => {
+    const r = wrap.getBoundingClientRect();
+    card.classList.add("visible");
+    updateTargetFromCoords(e.clientX - r.left, e.clientY - r.top);
+  });
+
+  chapterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ch = Number(btn.dataset.ch);
+      chapterBtns.forEach((b, i) => {
+        if (i === ch) b.setAttribute("aria-current", "location");
+        else b.removeAttribute("aria-current");
+      });
+      chapterInd.style.transform = "translateX(" + (ch * 100) + "%)";
+    });
+  });
+
+  darkNavBtn.addEventListener("click", () => {
+    const isDark = chapterNav.classList.toggle("dark");
+    darkNavBtn.setAttribute("aria-pressed", String(isDark));
+  });
+
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.04, (now - last) / 1000);
+    last = now;
+    const stiffness = 300, damping = 20, mass = 0.5;
+    const ax = (stiffness * (target.x - pos.x) - damping * vel.x) / mass;
+    const ay = (stiffness * (target.y - pos.y) - damping * vel.y) / mass;
+    vel.x += ax * dt; vel.y += ay * dt;
+    pos.x += vel.x * dt; pos.y += vel.y * dt;
+    card.style.transform = "translate3d(" + pos.x.toFixed(1) + "px," + pos.y.toFixed(1) + "px,0)";
+    requestAnimationFrame(tick);
+  }
+  setActive(0);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

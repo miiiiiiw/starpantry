@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>同心圓與象限圖解（One System × Agent Rings × SQL）</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #ffffff; --ink: #1c1d1f; --muted: #717a88; --line: #8f99a8; --border: rgba(28, 29, 31, 0.1); }
+  html, body {
+    height: 100%; width: 100%; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .shell { height: 100%; width: 100%; display: flex; flex-direction: column; }
+  .header {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 12px 18px 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .header h1 {
+    font-family: Georgia, "Times New Roman", serif; font-size: clamp(17px, 2.6vw, 22px);
+    font-weight: 400; letter-spacing: -0.02em;
+  }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--muted);
+    font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 11px;
+    padding: 4px 10px; border-radius: 999px; cursor: pointer; transition: all 150ms ease;
+  }
+  .tab[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: pointer; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 16px; border-top: 1px solid var(--border); background: #fff; flex-wrap: wrap;
+  }
+  .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
+  .meta strong { color: var(--ink); }
+  .btn {
+    appearance: none; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    font-size: 11.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .btn:hover { background: #f4f5f7; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="header">
+    <h1 id="diagTitle">Power at this scale needs One System.</h1>
+    <div class="tabs" role="tablist">
+      <button class="tab" data-mode="one" aria-selected="true">[One System]</button>
+      <button class="tab" data-mode="agent" aria-selected="false">[Agent Rings]</button>
+      <button class="tab" data-mode="sql" aria-selected="false">[SQL Engine]</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+  </div>
+  <div class="controls">
+    <div class="meta" id="metaText"><strong>One System</strong> · 黃金比例錯開光點 (128 交點)</div>
+    <button class="btn" id="replayBtn" type="button">重播進場</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const diagTitle = document.getElementById("diagTitle");
+  const metaText = document.getElementById("metaText");
+  const replayBtn = document.getElementById("replayBtn");
+  const tabBtns = Array.from(document.querySelectorAll(".tab"));
+
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  function overshoot(t) {
+    t = clamp01(t);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+
+  let W = 860, H = 380, dpr = 1;
+  let mode = "one", formedAt = performance.now(), pointer = { x: -999, y: -999 };
+  let activeQuad = 0, quadStart = performance.now(), hoverSide = "none";
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    W = Math.max(300, Math.floor(r.width));
+    H = Math.max(220, Math.floor(r.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function circleIntersections(x0, y0, r0, x1, y1, r1) {
+    const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+    if (d > r0 + r1 || d < Math.abs(r0 - r1) || d === 0) return [];
+    const a = (r0 * r0 - r1 * r1 + d * d) / (2 * d), h2 = r0 * r0 - a * a;
+    if (h2 < 0) return [];
+    const h = Math.sqrt(h2), xm = x0 + (a * dx) / d, ym = y0 + (a * dy) / d;
+    return [{ x: xm + (h * dy) / d, y: ym - (h * dx) / d }, { x: xm - (h * dy) / d, y: ym + (h * dx) / d }];
+  }
+
+  function drawOneSystem(now) {
+    const elapsed = (now - formedAt) / 1000, cx = W / 2, cy = H / 2;
+    const scale = Math.min(W / 660, H / 410, 1.05), sep = 172 * scale;
+    const lx = cx - sep / 2, rx = cx + sep / 2, radii = [];
+    for (let i = 0; i < 8; i++) radii.push((36 + 21.5 * i) * scale);
+
+    ctx.save(); ctx.setLineDash([3.34, 3.34]); ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      ctx.strokeStyle = "rgba(113,122,136," + (0.28 + (i / 8) * 0.28).toFixed(3) + ")";
+      ctx.beginPath(); ctx.arc(lx, cy, radii[i], 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx, cy, radii[i], 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(lx + 18 * scale, cy); ctx.lineTo(rx - 18 * scale, cy);
+    ctx.strokeStyle = "rgba(113,122,136,0.6)"; ctx.stroke();
+
+    ctx.setLineDash([]);
+    const pts = [];
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+      for (const p of circleIntersections(lx, cy, radii[i], rx, cy, radii[j])) pts.push(p);
+    }
+    for (let i = 0; i < Math.min(128, pts.length); i++) {
+      const p = pts[i], delay = ((0.618034 * i) % 1) * 0.5;
+      const t = clamp01((elapsed - delay) / 0.55);
+      if (t <= 0) continue;
+      const e = overshoot(t);
+      const near = Math.hypot(p.x - pointer.x, p.y - pointer.y) < 36 ? 1.7 : 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.9 * (0.6 + 0.4 * e) * near, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(28,29,31," + Math.min(1, e).toFixed(3) + ")"; ctx.fill();
+    }
+
+    const avR = 16 * scale;
+    ctx.save(); ctx.beginPath(); ctx.arc(lx, cy, avR, 0, Math.PI * 2); ctx.clip();
+    const grad = ctx.createRadialGradient(lx - 4, cy - 5, 2, lx, cy, avR);
+    grad.addColorStop(0, "#d6c5b3"); grad.addColorStop(0.65, "#6b5a4d"); grad.addColorStop(1, "#2a231e");
+    ctx.fillStyle = grad; ctx.fillRect(lx - avR, cy - avR, avR * 2, avR * 2);
+    ctx.fillStyle = "#2b221c";
+    ctx.beginPath(); ctx.arc(lx, cy - 3 * scale, 5.5 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, cy + 12 * scale, 10 * scale, Math.PI, 0); ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(lx, cy, avR, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(28,29,31,0.22)"; ctx.stroke();
+
+    const sq = 16 * scale;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(rx - sq / 2, cy - sq / 2, sq, sq);
+    ctx.strokeStyle = "#1c1d1f"; ctx.strokeRect(rx - sq / 2, cy - sq / 2, sq, sq);
+    ctx.fillStyle = "#1c1d1f"; ctx.fillRect(rx - sq * 0.28, cy - sq * 0.28, sq * 0.56, sq * 0.56);
+
+    const bw = Math.max(92, 104 * scale), bh = Math.max(38, 42 * scale);
+    ctx.fillStyle = "#101010";
+    ctx.beginPath(); ctx.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, 4); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 " + Math.max(10, 11 * scale) + 'px ui-monospace, "JetBrains Mono", Menlo, monospace';
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("[One System]", cx, cy - 6 * scale);
+    ctx.fillStyle = "#b5bdc9";
+    ctx.font = "400 " + Math.max(8.5, 9 * scale) + "px ui-monospace, Menlo, monospace";
+    ctx.fillText("People + Agents", cx, cy + 8 * scale);
+    ctx.restore();
+  }
+
+  function drawAgentRings(now) {
+    const elapsed = (now - formedAt) / 1000, cx = W / 2, cy = H / 2, maxR = Math.min(W, H) * 0.41;
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const t = clamp01((elapsed - i * 0.11) / 0.55);
+      if (t <= 0) continue;
+      const e = overshoot(t);
+      const boost = (hoverSide === "agent" && i >= 3) ? 1.07 : (hoverSide === "human" && i < 3) ? 0.94 : 1;
+      const r = (maxR * ((i + 1) / 6)) * e * boost;
+      ctx.setLineDash([3.34, 3.34]);
+      ctx.strokeStyle = i === 5 || i === 1 ? "rgba(28,29,31,0.72)" : "rgba(143,153,168,0.58)";
+      ctx.lineWidth = (hoverSide === "agent" && i === 5) || (hoverSide === "human" && i === 1) ? 1.5 : 1;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      const ang = now * 0.00028 * (i % 2 === 0 ? 1 : -1) + i * 1.1;
+      ctx.setLineDash([]); ctx.fillStyle = "#1c1d1f";
+      ctx.fillRect(cx + Math.cos(ang) * r - 2.5, cy + Math.sin(ang) * r - 2.5, 5, 5);
+    }
+    ctx.setLineDash([]); ctx.font = '11px ui-monospace, "JetBrains Mono", Menlo, monospace';
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = hoverSide === "human" ? "#1c1d1f" : "#ffffff"; ctx.strokeStyle = "#1c1d1f";
+    ctx.fillRect(cx - 38, cy - 12, 76, 24); ctx.strokeRect(cx - 38, cy - 12, 76, 24);
+    ctx.fillStyle = hoverSide === "human" ? "#ffffff" : "#1c1d1f"; ctx.fillText("[HUMAN]", cx, cy + 0.5);
+    const ax = cx + maxR * 0.72, ay = cy - maxR * 0.58;
+    ctx.fillStyle = hoverSide === "agent" ? "#1c1d1f" : "#ffffff";
+    ctx.fillRect(ax - 38, ay - 12, 76, 24); ctx.strokeRect(ax - 38, ay - 12, 76, 24);
+    ctx.fillStyle = hoverSide === "agent" ? "#ffffff" : "#1c1d1f"; ctx.fillText("[AGENT]", ax, ay + 0.5);
+    ctx.restore();
+  }
+
+  const QUADS = [
+    { id: "01", name: "INGEST", start: -Math.PI, end: -Math.PI / 2 },
+    { id: "02", name: "INDEX",  start: -Math.PI / 2, end: 0 },
+    { id: "03", name: "QUERY",  start: 0, end: Math.PI / 2 },
+    { id: "04", name: "SYNC",   start: Math.PI / 2, end: Math.PI }
+  ];
+
+  function drawSqlEngine(now) {
+    if (now - quadStart > 2400) { activeQuad = (activeQuad + 1) % 4; quadStart = now; }
+    const qElapsed = (now - quadStart) / 1000;
+    const expand = clamp01(qElapsed / 0.4), sweep = clamp01((qElapsed - 0.4) / 1.6);
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.39;
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const q = QUADS[i], isAct = i === activeQuad;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, isAct ? R * (0.9 + 0.1 * overshoot(expand)) : R * 0.9, q.start + 0.04, q.end - 0.04);
+      ctx.closePath();
+      if (isAct) {
+        ctx.fillStyle = "rgba(28,29,31," + (0.08 + 0.06 * expand).toFixed(3) + ")";
+        ctx.fill();
+        if (sweep > 0 && sweep < 1) {
+          ctx.save(); ctx.clip();
+          const sx = (cx - R) + sweep * R * 2.4;
+          const g = ctx.createLinearGradient(sx - 40, cy - R, sx + 40, cy + R);
+          g.addColorStop(0, "rgba(28,29,31,0)"); g.addColorStop(0.5, "rgba(28,29,31,0.16)"); g.addColorStop(1, "rgba(28,29,31,0)");
+          ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+          ctx.restore();
+        }
+      }
+      ctx.setLineDash([3.34, 3.34]);
+      ctx.strokeStyle = isAct ? "#1c1d1f" : "rgba(143,153,168,0.5)";
+      ctx.lineWidth = isAct ? 1.4 : 1; ctx.stroke();
+      for (const frac of [0.38, 0.66]) {
+        ctx.beginPath(); ctx.arc(cx, cy, R * frac, q.start + 0.06, q.end - 0.06);
+        ctx.strokeStyle = isAct ? "rgba(28,29,31,0.45)" : "rgba(181,189,201,0.4)";
+        ctx.lineWidth = 0.8; ctx.stroke();
+      }
+      const midA = (q.start + q.end) / 2;
+      const lx = cx + Math.cos(midA) * R * 0.56, ly = cy + Math.sin(midA) * R * 0.56;
+      ctx.setLineDash([]); ctx.font = '11px ui-monospace, "JetBrains Mono", Menlo, monospace';
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const label = "[" + q.id + " " + q.name + "]";
+      if (isAct) {
+        const tw = ctx.measureText(label).width + 12;
+        ctx.fillStyle = "#1c1d1f"; ctx.fillRect(lx - tw / 2, ly - 10, tw, 20);
+        ctx.fillStyle = "#ffffff";
+      } else { ctx.fillStyle = "#717a88"; }
+      ctx.fillText(label, lx, ly + 0.5);
+    }
+    ctx.setLineDash([]); ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#1c1d1f"; ctx.stroke();
+    ctx.fillStyle = "#1c1d1f"; ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("SQL", cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  function render(now) {
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+    if (mode === "one") drawOneSystem(now);
+    else if (mode === "agent") drawAgentRings(now);
+    else drawSqlEngine(now);
+    requestAnimationFrame(render);
+  }
+
+  function setMode(m) {
+    mode = m; formedAt = performance.now(); quadStart = performance.now();
+    tabBtns.forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
+    if (m === "one") {
+      diagTitle.textContent = "Power at this scale needs One System.";
+      metaText.innerHTML = "<strong>One System</strong> · 黃金比例錯開光點 (128 交點)";
+    } else if (m === "agent") {
+      diagTitle.textContent = "Built equally for humans and agents.";
+      metaText.innerHTML = "<strong>Agent Rings</strong> · 滑過內圈 [Human] 或外圈 [Agent] 觸發彈簧縮放";
+    } else {
+      diagTitle.textContent = "Real-time SQL Engine across four stages.";
+      metaText.innerHTML = "<strong>SQL Engine</strong> · 每 2.4 秒象限輪播＋亮帶橫掃（點擊象限可切換）";
+    }
+  }
+
+  tabBtns.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  replayBtn.addEventListener("click", () => { formedAt = performance.now(); quadStart = performance.now(); });
+  stage.addEventListener("pointermove", (e) => {
+    const r = stage.getBoundingClientRect();
+    pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
+    if (mode === "agent") {
+      const d = Math.hypot(pointer.x - W / 2, pointer.y - H / 2);
+      const maxR = Math.min(W, H) * 0.41;
+      hoverSide = d < maxR * 0.48 ? "human" : d < maxR * 1.05 ? "agent" : "none";
+    }
+  });
+  stage.addEventListener("pointerleave", () => { pointer = { x: -999, y: -999 }; hoverSide = "none"; });
+  stage.addEventListener("click", (e) => {
+    const r = stage.getBoundingClientRect();
+    const x = e.clientX - r.left - W / 2, y = e.clientY - r.top - H / 2;
+    if (mode === "sql") {
+      const ang = Math.atan2(y, x);
+      activeQuad = ang < -Math.PI / 2 ? 0 : ang < 0 ? 1 : ang < Math.PI / 2 ? 2 : 3;
+      quadStart = performance.now();
+    } else { formedAt = performance.now(); }
+  });
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
