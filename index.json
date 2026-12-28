@@ -1,0 +1,1645 @@
+{
+  "cards": [
+    {
+      "id": "2026-12-10-fluid-fractal-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "WebGL",
+        "流體",
+        "分形",
+        "動態背景",
+        "低速",
+        "深色",
+        "shader",
+        "低解析再放大"
+      ],
+      "main_colors": [
+        "#0b1026",
+        "#1f708c",
+        "#f2a07b"
+      ],
+      "thumb": "assets/2026-12-10-fluid-fractal-hero.webp",
+      "source": "https://claude.ai/artifact/UzRLokLpvpvvywRatMSFtj",
+      "pattern": "handwritten-fragment-shader-texture",
+      "terms": [
+        "webgl",
+        "fragment-shader",
+        "ping-pong-framebuffer",
+        "fbm",
+        "value-noise",
+        "curl-noise",
+        "domain-warping",
+        "semi-lagrangian-advection",
+        "dithering",
+        "vignette",
+        "upsampling",
+        "marbling"
+      ]
+    },
+    {
+      "id": "2026-12-10-fluid-fractal-color",
+      "kind": "card",
+      "category": "配色",
+      "tags": [
+        "深色",
+        "海洋",
+        "夜色",
+        "冷暖對比",
+        "動態背景",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#0b1026",
+        "#1f708c",
+        "#f2a07b",
+        "#e8f2f2"
+      ],
+      "thumb": "assets/2026-12-10-fluid-fractal-standard.webp",
+      "source": "https://claude.ai/artifact/UzRLokLpvpvvywRatMSFtj",
+      "pattern": null,
+      "terms": [
+        "dithering"
+      ]
+    },
+    {
+      "id": "2026-12-10-fluid-fractal-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "玻璃",
+        "控制列",
+        "品質切換",
+        "無障礙",
+        "深色",
+        "毛玻璃"
+      ],
+      "main_colors": [
+        "#0b1026",
+        "#f2a07b",
+        "#eef4f5"
+      ],
+      "thumb": "assets/2026-12-10-fluid-fractal-paused.webp",
+      "source": "https://claude.ai/artifact/UzRLokLpvpvvywRatMSFtj",
+      "pattern": null,
+      "terms": [
+        "backdrop-filter",
+        "glassmorphism",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-10-fluid-fractal-layout",
+      "kind": "card",
+      "category": "版面構圖",
+      "tags": [
+        "全螢幕背景",
+        "左下對齊",
+        "響應式",
+        "標題層級",
+        "深色",
+        "留白"
+      ],
+      "main_colors": [
+        "#0b1026",
+        "#1f708c"
+      ],
+      "thumb": "assets/2026-12-10-fluid-fractal-default.webp",
+      "source": "https://claude.ai/artifact/UzRLokLpvpvvywRatMSFtj",
+      "pattern": null,
+      "terms": [
+        "webgl",
+        "backdrop-filter"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-typography",
+      "kind": "card",
+      "category": "字體與排版",
+      "tags": [
+        "襯線大標",
+        "等寬標籤",
+        "編輯感",
+        "三字體系統",
+        "cqi",
+        "黑白灰"
+      ],
+      "main_colors": [
+        "#e0d9cc",
+        "#1c1d1f",
+        "#fff"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-typography.webp",
+      "source": "https://attio.com/architecture",
+      "pattern": "editorial-serif-sans-mono-typography",
+      "terms": [
+        "container-query-units",
+        "monospace-bracket-label",
+        "editorial-tech-blueprint",
+        "editorial-serif-sans-mono"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-layout",
+      "kind": "card",
+      "category": "版面構圖",
+      "tags": [
+        "細線網格",
+        "藍圖感",
+        "黑白切換",
+        "雙欄對開",
+        "留白",
+        "端點方點"
+      ],
+      "main_colors": [
+        "#fff",
+        "#1c1d1f",
+        "#e4e7ec"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-layout.png",
+      "source": "https://attio.com/architecture",
+      "pattern": null,
+      "terms": [
+        "hairline-grid",
+        "perspective-wireframe-grid",
+        "editorial-tech-blueprint",
+        "sticky-navigation"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-color",
+      "kind": "card",
+      "category": "配色",
+      "tags": [
+        "黑白灰",
+        "極簡配色",
+        "低飽和漸層",
+        "雙主題",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#fff",
+        "#1c1d1f",
+        "#101010",
+        "#e4ebe4",
+        "#e0d9cc"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-color.webp",
+      "source": "https://attio.com/architecture",
+      "pattern": null,
+      "terms": [
+        "mesh-gradient",
+        "css-radial-gradient-drift"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "CSS漸層",
+        "柔霧背景",
+        "SVG圖解",
+        "等距視角",
+        "點陣網格",
+        "細虛線"
+      ],
+      "main_colors": [
+        "#101010",
+        "#e0d9cc",
+        "#e4ebe4"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-texture.png",
+      "source": "https://attio.com/architecture",
+      "pattern": null,
+      "terms": [
+        "css-radial-gradient-drift",
+        "mesh-gradient",
+        "isometric-projection",
+        "dot-matrix-ascii-art",
+        "perspective-wireframe-grid",
+        "hairline-grid"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-hero-canvas",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "Canvas 2D",
+        "字元格網",
+        "打字機",
+        "開場動畫",
+        "捲動連動",
+        "亂碼",
+        "虛線球體",
+        "黑白灰"
+      ],
+      "main_colors": [
+        "#fff",
+        "#1c1d1f",
+        "#b5bdc9"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-hero-canvas.png",
+      "source": "https://attio.com/architecture",
+      "pattern": "scroll-driven-section-transform-ui",
+      "terms": [
+        "canvas-2d",
+        "offscreen-canvas",
+        "dot-matrix-ascii-art",
+        "scroll-linked-reveal",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "彈簧跟隨",
+        "hover 互動",
+        "分區命中",
+        "吸底導覽",
+        "章節切換",
+        "細線按鈕",
+        "觸控降級",
+        "cqi"
+      ],
+      "main_colors": [
+        "#fff",
+        "#101010",
+        "#1c1d1f"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-ui.png",
+      "source": "https://attio.com/architecture",
+      "pattern": "pointer-proximity-attraction-ui",
+      "terms": [
+        "spring-physics",
+        "pointer-follow",
+        "hit-testing",
+        "pointer-fine-media-query",
+        "css-grid-0fr-1fr",
+        "sticky-navigation",
+        "container-query-units",
+        "monospace-bracket-label",
+        "hairline-grid"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-outro-road",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "Canvas 2D",
+        "捲動連動",
+        "捲動跑道",
+        "球體變形",
+        "透視網格",
+        "消失點",
+        "無限流動",
+        "細虛線",
+        "黑白灰"
+      ],
+      "main_colors": [
+        "#fff",
+        "#1c1d1f"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-outro-road.png",
+      "source": "https://attio.com/architecture",
+      "pattern": "scroll-driven-section-transform-ui",
+      "terms": [
+        "scroll-runway",
+        "vanishing-point-morph",
+        "cubic-hermite-spline",
+        "canvas-2d",
+        "perspective-wireframe-grid",
+        "scroll-linked-reveal",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-isometric-layers",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "Canvas 2D",
+        "等距視角",
+        "分層堆疊",
+        "捲動連動",
+        "黏滯捲動",
+        "關鍵影格",
+        "點陣",
+        "光束",
+        "彈簧傾斜",
+        "漣漪",
+        "引線標籤",
+        "黑底"
+      ],
+      "main_colors": [
+        "#101010",
+        "#ffffff",
+        "#a19993"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-isometric-layers.webp",
+      "source": "https://attio.com/architecture",
+      "pattern": "spring-physics-micro-interactions-ui",
+      "terms": [
+        "canvas-2d",
+        "isometric-projection",
+        "sticky-scroll-keyframes",
+        "scroll-linked-reveal",
+        "scroll-runway",
+        "spring-physics",
+        "dot-matrix-ascii-art",
+        "overshoot-easing",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-resolution-grid",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "像素點陣",
+        "網格細化",
+        "自動輪播",
+        "掃描線",
+        "角括號",
+        "SVG",
+        "錯開淡入",
+        "hover 跳格",
+        "手機橫移",
+        "細線"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#fafafb",
+        "#b1b2b5"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-resolution-grid.png",
+      "source": "https://attio.com/architecture",
+      "pattern": null,
+      "terms": [
+        "dot-matrix-ascii-art",
+        "hairline-grid",
+        "monospace-bracket-label",
+        "pointer-fine-media-query"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-ring-diagrams",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "SVG圖解",
+        "同心圓",
+        "交集光點",
+        "黃金比例錯開",
+        "過衝緩動",
+        "彈簧擺動",
+        "象限輪播",
+        "虛線",
+        "hover 互動",
+        "細線"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#dfe6e0",
+        "#afada7"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-ring-diagrams.png",
+      "source": "https://attio.com/architecture",
+      "pattern": "spring-physics-micro-interactions-ui",
+      "terms": [
+        "golden-ratio-stagger",
+        "overshoot-easing",
+        "spring-physics",
+        "hit-testing",
+        "hairline-grid",
+        "monospace-bracket-label"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-data-motion",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "SVG圖解",
+        "3D 投影",
+        "球體",
+        "軌道",
+        "虛線尾跡",
+        "慣性拖曳",
+        "自動縮放",
+        "曲線",
+        "數字滾動",
+        "循環動畫",
+        "細線"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#fafafb",
+        "#959699"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-data-motion.png",
+      "source": "https://attio.com/architecture",
+      "pattern": null,
+      "terms": [
+        "svg-3d-projection",
+        "inertial-drag",
+        "overshoot-easing",
+        "hairline-grid",
+        "monospace-bracket-label",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-17-attio-architecture-text-motion",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "模糊顯現",
+        "亂碼定字",
+        "捲動逐字點亮",
+        "背景字元場",
+        "游標近距離感應",
+        "等寬字",
+        "錯開",
+        "黑底",
+        "微動效"
+      ],
+      "main_colors": [
+        "#101010",
+        "#ffffff",
+        "#878787"
+      ],
+      "thumb": "assets/2026-12-17-attio-architecture-text-motion.png",
+      "source": "https://attio.com/architecture",
+      "pattern": "pointer-proximity-attraction-ui",
+      "terms": [
+        "text-scramble",
+        "blur-reveal",
+        "proximity-field",
+        "scroll-linked-reveal",
+        "monospace-bracket-label",
+        "dot-matrix-ascii-art",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-18-tony-motion-pointer-physics-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "磁吸按鈕",
+        "放射選單",
+        "粒子爆裂",
+        "分段滑塊",
+        "彈簧物理",
+        "微互動"
+      ],
+      "main_colors": [
+        "#ff6b35",
+        "#fde047",
+        "#18181b",
+        "#f4f4f5"
+      ],
+      "thumb": "assets/2026-12-18-tony-motion-pointer-physics.webp",
+      "source": "https://x.com/tony010902/status/2133825744476545280",
+      "pattern": "pointer-proximity-attraction-ui",
+      "terms": [
+        "spring-physics",
+        "pointer-follow",
+        "proximity-field",
+        "overshoot-easing",
+        "magnetic-button-physics",
+        "radial-menu",
+        "particle-burst",
+        "squash-and-stretch",
+        "segmented-sliding-pill"
+      ]
+    },
+    {
+      "id": "2026-12-18-tony-motion-optical-lens-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "放大鏡",
+        "像素還原",
+        "光學折射",
+        "游標遮罩",
+        "柔焦"
+      ],
+      "main_colors": [
+        "#2e6e8e",
+        "#d49a6a",
+        "#1c2833",
+        "#f8f9fa"
+      ],
+      "thumb": "assets/2026-12-18-tony-motion-optical-lens.webp",
+      "source": "https://x.com/tony010902/status/2133825744476545280",
+      "pattern": "pointer-proximity-attraction-ui",
+      "terms": [
+        "pointer-follow",
+        "fragment-shader",
+        "svg-displacement-filter",
+        "css-clip-path-mask",
+        "pixelation-reveal",
+        "optical-refraction"
+      ]
+    },
+    {
+      "id": "2026-12-18-tony-motion-3d-fields-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "3D互動",
+        "線框地形",
+        "點陣流體",
+        "波浪翻轉",
+        "彈性緞帶",
+        "玻璃球"
+      ],
+      "main_colors": [
+        "#1a0b2e",
+        "#a855f7",
+        "#84cc16",
+        "#e11d48",
+        "#f3efe6"
+      ],
+      "thumb": "assets/2026-12-18-tony-motion-3d-fields.webp",
+      "source": "https://x.com/tony010902/status/2133825744476545280",
+      "pattern": "pointer-proximity-attraction-ui",
+      "terms": [
+        "webgl",
+        "fragment-shader",
+        "threejs-r3f",
+        "perspective-wireframe-grid",
+        "dot-matrix-ascii-art",
+        "glassmorphism",
+        "proximity-field",
+        "synthwave-retro-grid",
+        "cloth-mesh-deformation"
+      ]
+    },
+    {
+      "id": "2026-12-18-tony-motion-tactile-skeuomorphic-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "擬物觸感",
+        "分層視差",
+        "撕開互動",
+        "抽拉卡片",
+        "路徑動畫"
+      ],
+      "main_colors": [
+        "#2d5244",
+        "#e63928",
+        "#7c3aed",
+        "#facc15",
+        "#f8f9fb"
+      ],
+      "thumb": "assets/2026-12-18-tony-motion-tactile-skeuomorphic.webp",
+      "source": "https://x.com/tony010902/status/2133825744476545280",
+      "pattern": "spring-physics-micro-interactions-ui",
+      "terms": [
+        "spring-physics",
+        "layered-3d-parallax",
+        "cloth-mesh-deformation",
+        "tactile-ui",
+        "perforated-ticket-edge",
+        "threejs-r3f"
+      ]
+    },
+    {
+      "id": "2026-12-18-tony-motion-micro-cards-layout",
+      "kind": "card",
+      "category": "版面構圖",
+      "tags": [
+        "票券",
+        "收據",
+        "微卡片",
+        "K線圖",
+        "齒孔",
+        "留白"
+      ],
+      "main_colors": [
+        "#18181b",
+        "#facc15",
+        "#f5eedc",
+        "#34d399",
+        "#f87171"
+      ],
+      "thumb": "assets/2026-12-18-tony-motion-micro-cards.png",
+      "source": "https://x.com/tony010902/status/2133825744476545280",
+      "pattern": null,
+      "terms": [
+        "perforated-ticket-edge",
+        "segmented-sliding-pill",
+        "tactile-ui"
+      ]
+    },
+    {
+      "id": "2026-12-18-tony-motion-typography-play-typography",
+      "kind": "card",
+      "category": "字體與排版",
+      "tags": [
+        "字距尺規",
+        "套色錯位",
+        "字體轉盤",
+        "編輯排版",
+        "印刷感"
+      ],
+      "main_colors": [
+        "#d9ff26",
+        "#351c2e",
+        "#f7b2b7",
+        "#38a3c7",
+        "#ef4444"
+      ],
+      "thumb": "assets/2026-12-18-tony-motion-typography-play.webp",
+      "source": "https://x.com/tony010902/status/2133825744476545280",
+      "pattern": null,
+      "terms": [
+        "print-misregistration",
+        "overshoot-easing"
+      ]
+    },
+    {
+      "id": "pointer-proximity-attraction-ui",
+      "kind": "pattern",
+      "category": "UI 元件與動態",
+      "tags": [
+        "模式卡",
+        "游標感應",
+        "磁吸按鈕",
+        "近距離場域",
+        "光學鏡",
+        "微互動",
+        "陀螺儀替代"
+      ],
+      "main_colors": [
+        "#18181b",
+        "#ff6b35",
+        "#2e6e8e",
+        "#f4f4f5"
+      ],
+      "thumb": "assets/pattern-pointer-proximity-attraction.webp",
+      "source": "跨素材歸納（Attio Architecture ＋ Tony 互動動效合集 ＋ oiloil.org）",
+      "pattern": null,
+      "sources": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-text-motion",
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-optical-lens-texture",
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "terms": [
+        "pointer-follow",
+        "proximity-field",
+        "magnetic-button-physics",
+        "spring-physics",
+        "optical-refraction",
+        "device-orientation-event",
+        "lerp",
+        "smooth-damp"
+      ]
+    },
+    {
+      "id": "spring-physics-micro-interactions-ui",
+      "kind": "pattern",
+      "category": "UI 元件與動態",
+      "tags": [
+        "模式卡",
+        "彈簧物理",
+        "過衝緩動",
+        "微互動",
+        "觸感回饋"
+      ],
+      "main_colors": [
+        "#18181b",
+        "#fde047",
+        "#7c3aed",
+        "#f4f4f5"
+      ],
+      "thumb": "assets/pattern-spring-physics-micro-interactions.webp",
+      "source": "跨素材歸納（Attio Architecture ＋ Tony 互動動效合集）",
+      "pattern": null,
+      "sources": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-17-attio-architecture-ring-diagrams",
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui"
+      ],
+      "terms": [
+        "spring-physics",
+        "overshoot-easing",
+        "squash-and-stretch",
+        "particle-burst",
+        "radial-menu",
+        "segmented-sliding-pill",
+        "tactile-ui"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-hero-gaze-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "視線追蹤",
+        "精靈圖",
+        "陀螺儀體感",
+        "跨端互動",
+        "SmoothDamp",
+        "lerp",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#f0c060"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-hero-gaze.webp",
+      "source": "https://www.oiloil.org",
+      "pattern": "pointer-proximity-attraction-ui",
+      "terms": [
+        "pointer-follow",
+        "proximity-field",
+        "spring-physics",
+        "pointer-fine-media-query",
+        "motion-visibility-apis",
+        "device-orientation-event",
+        "device-orientation-permission",
+        "screen-orientation-api",
+        "intersection-observer",
+        "lerp",
+        "smooth-damp",
+        "angle-wrapping",
+        "sensor-dead-zone",
+        "baseline-calibration",
+        "sprite-atlas",
+        "pupil-look-at",
+        "blink-animation"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-scroll-tilt-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "捲動變形",
+        "3D 透視",
+        "翻頁感",
+        "smoothstep",
+        "零套件",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#e8e8e8"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-scroll-tilt.webp",
+      "source": "https://www.oiloil.org",
+      "pattern": "scroll-driven-section-transform-ui",
+      "terms": [
+        "scroll-linked-reveal",
+        "motion-visibility-apis",
+        "css-3d-transforms-perspective",
+        "intersection-observer",
+        "smoothstep",
+        "scroll-driven-perspective-tilt",
+        "web-animations-api",
+        "reel-counter-flip"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-responsive-dual-layout",
+      "kind": "card",
+      "category": "版面構圖",
+      "tags": [
+        "響應式設計",
+        "雙端差異化",
+        "細指標偵測",
+        "體感替代",
+        "優雅降級",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#e8e8e8"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-responsive-dual.webp",
+      "source": "https://www.oiloil.org",
+      "pattern": "responsive-dual-interaction-layout",
+      "terms": [
+        "pointer-fine-media-query",
+        "motion-visibility-apis",
+        "device-orientation-event",
+        "device-orientation-permission",
+        "screen-orientation-api",
+        "scroll-driven-perspective-tilt",
+        "custom-cursor",
+        "spotlight-hover"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-grid-yellow-color",
+      "kind": "card",
+      "category": "配色",
+      "tags": [
+        "白底極簡",
+        "單一強調色",
+        "奶油黃",
+        "螢光筆",
+        "高對比墨黑",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#f9f0d8",
+        "#f0c060"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-color.webp",
+      "source": "https://www.oiloil.org",
+      "pattern": null,
+      "terms": [
+        "grid-paper-background",
+        "marker-highlight",
+        "graph-paper-notebook-style"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-system-type-typography",
+      "kind": "card",
+      "category": "字體與排版",
+      "tags": [
+        "系統字體",
+        "展示大標",
+        "中英混排",
+        "等寬標籤",
+        "空心描邊字",
+        "零字體下載",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#555555",
+        "#999999"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-typography.webp",
+      "source": "https://www.oiloil.org",
+      "pattern": null,
+      "terms": [
+        "outlined-stroke-text",
+        "marker-highlight",
+        "reel-counter-flip",
+        "graph-paper-notebook-style"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-doodle-mascot-illustration",
+      "kind": "card",
+      "category": "插畫畫風",
+      "tags": [
+        "手繪線稿",
+        "單色點綴",
+        "極簡塗鴉",
+        "角色分層",
+        "生圖提示詞",
+        "萬花筒可用",
+        "風格名推測"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#f0c060",
+        "#ffe28a"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-illustration.png",
+      "source": "https://www.oiloil.org",
+      "pattern": null,
+      "terms": [
+        "sprite-atlas",
+        "pupil-look-at",
+        "blink-animation",
+        "doodle-line-art-mascot"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-notebook-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "方格紙",
+        "螢光筆動畫",
+        "游標聚光燈",
+        "自訂游標",
+        "空心數字",
+        "首屏載入器",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#e8e8e8"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-texture-details.webp",
+      "source": "https://www.oiloil.org",
+      "pattern": null,
+      "terms": [
+        "pointer-fine-media-query",
+        "css-clip-path-mask",
+        "motion-visibility-apis",
+        "grid-paper-background",
+        "marker-highlight",
+        "outlined-stroke-text",
+        "custom-cursor",
+        "spotlight-hover",
+        "reel-counter-flip",
+        "web-animations-api",
+        "graph-paper-notebook-style"
+      ]
+    },
+    {
+      "id": "2026-12-20-oiloil-article-transition-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "共享元素轉場",
+        "View Transitions API",
+        "卡片展開",
+        "SPA 轉場",
+        "平滑過渡",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#e8e8e8"
+      ],
+      "thumb": "assets/2026-12-20-oiloil-article-transition.webp",
+      "source": "https://www.oiloil.org/#articles",
+      "pattern": null,
+      "terms": [
+        "motion-visibility-apis",
+        "view-transitions-api",
+        "shared-element-transition"
+      ]
+    },
+    {
+      "id": "scroll-driven-section-transform-ui",
+      "kind": "pattern",
+      "category": "UI 元件與動態",
+      "tags": [
+        "模式卡",
+        "捲動連動",
+        "區塊變形",
+        "3D 透視",
+        "捲動跑道",
+        "smoothstep",
+        "原生 rAF",
+        "文字消散"
+      ],
+      "main_colors": [
+        "#ffffff",
+        "#1a1a1a",
+        "#ffe28a",
+        "#101010"
+      ],
+      "thumb": "assets/pattern-scroll-driven-transform.webp",
+      "source": "跨素材歸納（Attio Architecture ＋ oiloil.org ＋ Impermanence）",
+      "pattern": null,
+      "sources": [
+        "2026-12-17-attio-architecture-hero-canvas",
+        "2026-12-17-attio-architecture-outro-road",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-scroll-letter-fall-ui"
+      ],
+      "terms": [
+        "scroll-linked-reveal",
+        "css-3d-transforms-perspective",
+        "intersection-observer",
+        "smoothstep",
+        "scroll-driven-perspective-tilt",
+        "motion-visibility-apis",
+        "text-to-smoke",
+        "scroll-falling-letters",
+        "lerp"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-dark-editorial-color",
+      "kind": "card",
+      "category": "配色",
+      "tags": [
+        "深色",
+        "暖灰階",
+        "黑底",
+        "雙語意強調色",
+        "編輯感",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#ecebe9",
+        "#f5f5f5",
+        "#4ebe96",
+        "#e8607a"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-dark-editorial-color.webp",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": null,
+      "terms": [
+        "vignette",
+        "dithering",
+        "dark-editorial"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-serif-sans-mono-typography",
+      "kind": "card",
+      "category": "字體與排版",
+      "tags": [
+        "襯線標題",
+        "無襯線正文",
+        "等寬圖註",
+        "引言大字",
+        "編輯排版",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#f5f5f5",
+        "#ecebe9",
+        "#a9a7a5"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-serif-sans-mono-typography.webp",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": "editorial-serif-sans-mono-typography",
+      "terms": [
+        "monospace-bracket-label",
+        "editorial-serif-sans-mono",
+        "tabular-nums",
+        "code-comment-annotation"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-essay-figure-rhythm-layout",
+      "kind": "card",
+      "category": "版面構圖",
+      "tags": [
+        "單欄長文",
+        "具名線格線",
+        "寬幅插圖",
+        "章節標記",
+        "留白節奏",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#ecebe9",
+        "#0f0f0f"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-essay-figure-rhythm-layout.webp",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": null,
+      "terms": [
+        "named-grid-lines",
+        "monospace-bracket-label",
+        "sticky-navigation",
+        "container-query-units",
+        "interactive-essay",
+        "dark-editorial"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-shader-smoke-glow-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "手寫 shader",
+        "文字化煙",
+        "地平線光",
+        "顆粒去色帶",
+        "捲動可逆",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#1f66ff",
+        "#bfdfff"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-shader-smoke-glow-texture.webp",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": "handwritten-fragment-shader-texture",
+      "terms": [
+        "webgl",
+        "fragment-shader",
+        "value-noise",
+        "fbm",
+        "dithering",
+        "vignette",
+        "canvas-2d",
+        "text-to-smoke",
+        "exponential-falloff-glow",
+        "golden-angle-sampling",
+        "ray-traced-glass-dispersion",
+        "depth-of-field",
+        "gl-points",
+        "scroll-linked-reveal",
+        "lerp",
+        "intersection-observer",
+        "motion-visibility-apis",
+        "mutation-observer",
+        "kinetic-typography"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-scroll-letter-fall-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "捲動掉落文字",
+        "逐字動畫",
+        "重力加速",
+        "可逆捲動",
+        "純 DOM",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#f5f5f5",
+        "#ecebe9"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-scroll-letter-fall-ui.webp",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": "scroll-driven-section-transform-ui",
+      "terms": [
+        "scroll-falling-letters",
+        "scroll-linked-reveal",
+        "gravity-drag-integration",
+        "kinetic-typography",
+        "intersection-observer",
+        "motion-visibility-apis",
+        "interactive-essay"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-text-breakout-shatter-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "文字打磚塊",
+        "多邊形碎裂",
+        "慢動作",
+        "粒子火花",
+        "可玩首屏",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#9fcbff",
+        "#969492",
+        "#ffffff"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-text-breakout-shatter-ui.webp",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": null,
+      "terms": [
+        "canvas-2d",
+        "offscreen-canvas",
+        "polygon-clipping",
+        "text-shatter",
+        "bullet-time",
+        "particle-burst",
+        "additive-blending",
+        "motion-blur",
+        "motion-trail",
+        "gravity-drag-integration",
+        "web-animations-api",
+        "pointer-follow",
+        "intersection-observer",
+        "motion-visibility-apis",
+        "mutation-observer",
+        "kinetic-typography"
+      ]
+    },
+    {
+      "id": "2026-12-24-impermanence-interactive-explainer-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "互動解說圖",
+        "程式碼註解",
+        "即時數值",
+        "自動示範",
+        "SVG",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#000000",
+        "#b9b7b5",
+        "#4ebe96",
+        "#ffffff"
+      ],
+      "thumb": "assets/2026-12-24-impermanence-interactive-explainer-ui.png",
+      "source": "https://tcosta.com/impermanence",
+      "pattern": null,
+      "terms": [
+        "interactive-explainer",
+        "code-comment-annotation",
+        "tabular-nums",
+        "monospace-bracket-label",
+        "pointer-follow",
+        "motion-visibility-apis",
+        "mutation-observer"
+      ]
+    },
+    {
+      "id": "handwritten-fragment-shader-texture",
+      "kind": "pattern",
+      "category": "質感與手法",
+      "tags": [
+        "模式卡",
+        "WebGL",
+        "片段著色器",
+        "程式化紋理",
+        "雜訊",
+        "動態背景",
+        "去色帶顆粒"
+      ],
+      "main_colors": [
+        "#0b1026",
+        "#1f708c",
+        "#000000",
+        "#1f66ff"
+      ],
+      "thumb": "assets/pattern-handwritten-fragment-shader.webp",
+      "source": "跨素材歸納（流體分形動態背景 ＋ Impermanence）",
+      "pattern": null,
+      "sources": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-24-impermanence-shader-smoke-glow-texture"
+      ],
+      "terms": [
+        "webgl",
+        "fragment-shader",
+        "value-noise",
+        "fbm",
+        "dithering",
+        "vignette",
+        "text-to-smoke",
+        "exponential-falloff-glow"
+      ]
+    },
+    {
+      "id": "editorial-serif-sans-mono-typography",
+      "kind": "pattern",
+      "category": "字體與排版",
+      "tags": [
+        "模式卡",
+        "襯線標題",
+        "無襯線正文",
+        "等寬註記",
+        "編輯感",
+        "細字重"
+      ],
+      "main_colors": [
+        "#e0d9cc",
+        "#1c1d1f",
+        "#000000",
+        "#f5f5f5"
+      ],
+      "thumb": "assets/pattern-editorial-serif-sans-mono.webp",
+      "source": "跨素材歸納（Attio Architecture ＋ Impermanence）",
+      "pattern": null,
+      "sources": [
+        "2026-12-17-attio-architecture-typography",
+        "2026-12-24-impermanence-serif-sans-mono-typography"
+      ],
+      "terms": [
+        "monospace-bracket-label",
+        "editorial-tech-blueprint",
+        "editorial-serif-sans-mono",
+        "container-query-units"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-paper-ink-lime-color",
+      "kind": "card",
+      "category": "配色",
+      "tags": [
+        "紙感淺灰",
+        "深墨",
+        "單一螢光強調色",
+        "difference 反差",
+        "雙主題",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#141619",
+        "#ccff00",
+        "#000000"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-paper-ink-lime-color.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": null,
+      "terms": [
+        "mix-blend-difference",
+        "dot-matrix-ascii-art",
+        "paper-like-interface",
+        "photography-portfolio"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-eiko-sans-typography",
+      "kind": "card",
+      "category": "字體與排版",
+      "tags": [
+        "襯線作品標題",
+        "可變無襯線",
+        "負字距",
+        "小字介面",
+        "攝影圖說",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#141619",
+        "#828485"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-eiko-sans-typography.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": null,
+      "terms": [
+        "variable-font"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-fullbleed-hud-layout",
+      "kind": "card",
+      "category": "版面構圖",
+      "tags": [
+        "置中主視覺",
+        "四角介面",
+        "隱藏底片條",
+        "錯落多欄總覽",
+        "雙端分流",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#141619"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-fullbleed-hud-layout.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": "responsive-dual-interaction-layout",
+      "terms": [
+        "masonry-layout",
+        "pointer-fine-media-query",
+        "mix-blend-difference",
+        "photography-portfolio"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-field-notes-paint-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "長按暈染",
+        "水彩",
+        "濕邊",
+        "紙張質感",
+        "雙版本圖像",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#f1ebdc"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-field-notes-paint-texture.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": null,
+      "terms": [
+        "long-press",
+        "wet-edge",
+        "value-noise",
+        "smoothstep",
+        "paper-like-interface"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-curved-step-cursor-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "弧形接縫",
+        "換張過場",
+        "自訂游標",
+        "像素軌跡",
+        "動態模糊",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#141619",
+        "#ccff00"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-curved-step-cursor-ui.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": null,
+      "terms": [
+        "curved-seam-transition",
+        "custom-cursor",
+        "pointer-follow",
+        "pixel-trail",
+        "motion-blur",
+        "gsap",
+        "tabular-nums",
+        "halftone"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-theme-wave-sound-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "圓形波轉場",
+        "深淺色切換",
+        "手寫塗鴉線",
+        "微音效",
+        "Web Audio",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#141619"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-theme-wave-sound-ui.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": null,
+      "terms": [
+        "circular-reveal",
+        "web-audio-api",
+        "mix-blend-difference",
+        "smoothstep",
+        "motion-visibility-apis"
+      ]
+    },
+    {
+      "id": "2026-12-25-val-dorcia-intro-gather-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "開場序列",
+        "載入動畫",
+        "縮圖鋪滿",
+        "鏡頭推進",
+        "錯開",
+        "確認取自程式"
+      ],
+      "main_colors": [
+        "#e9ebed",
+        "#141619"
+      ],
+      "thumb": "assets/2026-12-25-val-dorcia-intro-gather-ui.webp",
+      "source": "https://filip.fyi/p/val-dorcia",
+      "pattern": null,
+      "terms": [
+        "preload-intro-sequence",
+        "threejs-r3f",
+        "fragment-shader",
+        "photography-portfolio",
+        "web-worker",
+        "distance-field",
+        "distance-transform",
+        "developer-tray-reveal",
+        "paper-fibres"
+      ]
+    },
+    {
+      "id": "responsive-dual-interaction-layout",
+      "kind": "pattern",
+      "category": "版面構圖",
+      "tags": [
+        "模式卡",
+        "響應式設計",
+        "雙端差異化",
+        "細指標偵測",
+        "觸控替代",
+        "優雅降級"
+      ],
+      "main_colors": [
+        "#faf8ef",
+        "#1a1a1a",
+        "#e9ebed",
+        "#141619"
+      ],
+      "thumb": "assets/pattern-responsive-dual-interaction.webp",
+      "source": "跨素材歸納（oiloil.org ＋ Filip Zrnzević Photographs）",
+      "pattern": null,
+      "sources": [
+        "2026-12-20-oiloil-responsive-dual-layout",
+        "2026-12-25-val-dorcia-fullbleed-hud-layout"
+      ],
+      "terms": [
+        "pointer-fine-media-query",
+        "custom-cursor",
+        "motion-visibility-apis",
+        "long-press"
+      ]
+    },
+    {
+      "id": "2026-12-28-sergizal-eclipse-toggle-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "日夜開關",
+        "日全蝕",
+        "拖曳滾動",
+        "門檻切換",
+        "旋渦火花",
+        "日冕",
+        "擬物觸感"
+      ],
+      "main_colors": [
+        "#e7e5e1",
+        "#101116",
+        "#fdfef2",
+        "#c8c6c7"
+      ],
+      "thumb": "assets/2026-12-28-sergizal-eclipse-toggle-ui.webp",
+      "source": "https://x.com/sergizal/status/2137166712927592644",
+      "pattern": null,
+      "terms": [
+        "pointer-events",
+        "vortex-particle-trails",
+        "solar-corona",
+        "drag-threshold-snap",
+        "canvas-2d",
+        "web-audio-api",
+        "additive-blending",
+        "particle-burst",
+        "motion-trail",
+        "motion-visibility-apis",
+        "tactile-ui"
+      ]
+    },
+    {
+      "id": "2026-12-28-sergizal-eclipse-moon-corona-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "程式化紋理",
+        "隕石坑",
+        "球面貼圖",
+        "日冕",
+        "邊緣光",
+        "內凹軌道",
+        "Web Audio",
+        "合成音效"
+      ],
+      "main_colors": [
+        "#e7e5e1",
+        "#c8c6c7",
+        "#fdfef2",
+        "#101116"
+      ],
+      "thumb": "assets/2026-12-28-sergizal-eclipse-moon-corona-texture.png",
+      "source": "https://x.com/sergizal/status/2137166712927592644",
+      "pattern": null,
+      "terms": [
+        "procedural-texture",
+        "sphere-mapping",
+        "solar-corona",
+        "rim-light",
+        "canvas-2d",
+        "offscreen-canvas",
+        "web-audio-api",
+        "value-noise",
+        "tactile-ui"
+      ]
+    }
+  ],
+  "page": {
+    "id": "48df0c01-9daa-4da2-9b7a-a7962f4f4c83",
+    "url": "https://cursor.com/canvas/store-63d3580d-39d7-4ca2-8f71-aab34a5663c1/48df0c01-9daa-4da2-9b7a-a7962f4f4c83",
+    "title": "starpantry 摘星冊"
+  }
+}

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>彈簧物理微互動 Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f6f5f2;
+    --surface: #ffffff;
+    --ink: #18181b;
+    --muted: #6b7280;
+    --border: rgba(24,24,27,0.1);
+    --accent: #2563eb;
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  .wrap {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 20px 20px 84px;
+  }
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+  /* Segmented Control */
+  .seg {
+    position: relative;
+    display: inline-flex;
+    background: #e9e7e2;
+    padding: 5px;
+    border-radius: 999px;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .seg-indicator {
+    position: absolute;
+    top: 5px; left: 5px;
+    height: calc(100% - 10px);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    will-change: transform, width;
+  }
+  .seg button {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    background: transparent;
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    border-radius: 999px;
+  }
+  /* Row of interactive widgets */
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+  .spring-toggle {
+    width: 72px; height: 38px;
+    border-radius: 999px;
+    background: #d6d3cd;
+    border: 0;
+    padding: 4px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.25s;
+  }
+  .spring-toggle.on { background: #18181b; }
+  .spring-knob {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.22);
+    will-change: transform;
+  }
+  .clap-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+    will-change: transform;
+  }
+  .clap-count {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .presets {
+    display: flex;
+    gap: 8px;
+  }
+  .preset {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .preset.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .controls {
+    position: fixed;
+    left: 50%; bottom: 14px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 9px 16px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    max-width: calc(100vw - 24px);
+  }
+  .ctrl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .ctrl strong { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; }
+  input[type="range"] { width: 92px; accent-color: var(--ink); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="subtitle">真實阻尼彈簧物理（半隱式歐拉積分）— 切換下方預設手感或微調剛性與阻尼</div>
+
+  <div class="presets">
+    <button class="preset active" data-stiff="360" data-damp="28">俐落工具感</button>
+    <button class="preset" data-stiff="300" data-damp="15">俏皮彈跳感</button>
+    <button class="preset" data-stiff="200" data-damp="24">沉穩擬物感</button>
+  </div>
+
+  <div class="seg" id="seg">
+    <div class="seg-indicator" id="segInd"></div>
+    <button data-idx="0">總覽</button>
+    <button data-idx="1">元件</button>
+    <button data-idx="2">動效</button>
+    <button data-idx="3">詞庫</button>
+  </div>
+
+  <div class="row">
+    <button class="spring-toggle" id="toggleBtn" aria-label="彈簧開關">
+      <div class="spring-knob" id="toggleKnob"></div>
+    </button>
+
+    <button class="clap-btn" id="clapBtn">
+      <span>✦ 收藏手感</span>
+      <span class="clap-count" id="clapCount">12</span>
+    </button>
+  </div>
+</div>
+
+<div class="controls">
+  <label class="ctrl">Stiffness 剛性
+    <input type="range" id="stiffSlider" min="120" max="520" value="360">
+    <strong id="stiffVal">360</strong>
+  </label>
+  <label class="ctrl">Damping 阻尼
+    <input type="range" id="dampSlider" min="8" max="42" value="28">
+    <strong id="dampVal">28</strong>
+  </label>
+</div>
+
+<script>
+(() => {
+  let stiffness = 360, damping = 28;
+  const stiffSlider = document.getElementById('stiffSlider');
+  const dampSlider = document.getElementById('dampSlider');
+  const stiffVal = document.getElementById('stiffVal');
+  const dampVal = document.getElementById('dampVal');
+  const presets = [...document.querySelectorAll('.preset')];
+
+  function syncSliders() {
+    stiffSlider.value = stiffness; stiffVal.textContent = stiffness;
+    dampSlider.value = damping; dampVal.textContent = damping;
+  }
+  stiffSlider.addEventListener('input', () => { stiffness = +stiffSlider.value; stiffVal.textContent = stiffness; presets.forEach(p => p.classList.remove('active')); });
+  dampSlider.addEventListener('input', () => { damping = +dampSlider.value; dampVal.textContent = damping; presets.forEach(p => p.classList.remove('active')); });
+  presets.forEach(btn => {
+    btn.addEventListener('click', () => {
+      stiffness = +btn.dataset.stiff;
+      damping = +btn.dataset.damp;
+      presets.forEach(p => p.classList.toggle('active', p === btn));
+      syncSliders();
+    });
+  });
+
+  class Spring {
+    constructor(val) { this.x = val; this.v = 0; this.target = val; }
+    step(dt) {
+      const f = -stiffness * (this.x - this.target) - damping * this.v;
+      this.v += f * dt;
+      this.x += this.v * dt;
+      return this.x;
+    }
+  }
+
+  // Segmented control
+  const seg = document.getElementById('seg');
+  const segInd = document.getElementById('segInd');
+  const segBtns = [...seg.querySelectorAll('button')];
+  let activeIdx = 0;
+  const segX = new Spring(0), segW = new Spring(60);
+
+  function updateSegTarget(idx, snap) {
+    activeIdx = idx;
+    const b = segBtns[idx];
+    const left = b.offsetLeft - 5;
+    const width = b.offsetWidth;
+    segX.target = left; segW.target = width;
+    if (snap) { segX.x = left; segW.x = width; }
+  }
+  updateSegTarget(0, true);
+  segBtns.forEach((b, i) => b.addEventListener('click', () => updateSegTarget(i, false)));
+  window.addEventListener('resize', () => updateSegTarget(activeIdx, true));
+
+  // Toggle
+  const toggleBtn = document.getElementById('toggleBtn');
+  const toggleKnob = document.getElementById('toggleKnob');
+  let isOn = false;
+  const knobX = new Spring(0), knobScale = new Spring(1);
+  toggleBtn.addEventListener('click', () => {
+    isOn = !isOn;
+    toggleBtn.classList.toggle('on', isOn);
+    knobX.target = isOn ? 34 : 0;
+    knobScale.v += 5.5;
+  });
+
+  // Clap button
+  const clapBtn = document.getElementById('clapBtn');
+  const clapCount = document.getElementById('clapCount');
+  let count = 12;
+  const clapScale = new Spring(1), clapY = new Spring(0);
+  clapBtn.addEventListener('pointerdown', () => { clapScale.target = 0.88; clapY.target = 3; });
+  clapBtn.addEventListener('pointerup', () => {
+    count++;
+    clapCount.textContent = count;
+    clapScale.target = 1;
+    clapScale.v += 4.2;
+    clapY.target = 0;
+    clapY.v -= 120;
+  });
+  clapBtn.addEventListener('pointerleave', () => { clapScale.target = 1; clapY.target = 0; });
+
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, 0.033);
+    last = now;
+
+    const sx = segX.step(dt);
+    const sw = segW.step(dt);
+    segInd.style.transform = `translate3d(${sx.toFixed(2)}px, 0, 0)`;
+    segInd.style.width = sw.toFixed(2) + 'px';
+
+    const kx = knobX.step(dt);
+    const ks = Math.max(0.8, Math.min(1.25, knobScale.step(dt)));
+    toggleKnob.style.transform = `translate3d(${kx.toFixed(2)}px, 0, 0) scaleX(${ks.toFixed(3)})`;
+
+    const cs = clapScale.step(dt);
+    const cy = clapY.step(dt);
+    clapBtn.style.transform = `translate3d(0, ${cy.toFixed(2)}px, 0) scale(${cs.toFixed(3)})`;
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

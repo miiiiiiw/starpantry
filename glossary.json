@@ -1,0 +1,4214 @@
+{
+  "terms": [
+    {
+      "id": "webgl",
+      "zh": "WebGL",
+      "en": "WebGL",
+      "aliases": [
+        "WebGL 1.0",
+        "瀏覽器 GPU 繪圖"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器內建的 GPU 繪圖介面，用 JavaScript 就能直接叫顯示卡算每個像素，不用裝外掛。",
+      "looks_like": "全螢幕背景每秒算幾十次像素，才做得出雲霧、流體這類持續變化的畫面。原作只用一個蓋滿螢幕的大三角形當畫布。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-10-fluid-fractal-layout",
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "handwritten-fragment-shader-texture"
+      ],
+      "related": [
+        "fragment-shader",
+        "ping-pong-framebuffer"
+      ],
+      "usage": {
+        "search": [
+          "WebGL fullscreen shader background",
+          "WebGL fluid background tutorial"
+        ],
+        "ask_ai": "請用原生 WebGL（不用 three.js）寫一個全螢幕 canvas 背景，包含 shader 編譯、resize 處理與 requestAnimationFrame 迴圈。",
+        "tools": "原作直接用原生 WebGL（getContext('webgl')），沒用函式庫。想少寫樣板可看 OGL、regl、three.js。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "fragment-shader",
+      "zh": "片段著色器",
+      "en": "fragment shader",
+      "aliases": [
+        "pixel shader",
+        "像素著色器",
+        "GLSL"
+      ],
+      "layer": "tech",
+      "plain": "在 GPU 上對畫面每個像素各跑一次的小程式，輸入座標，輸出顏色。",
+      "looks_like": "畫面上所有「用公式算出來」的顏色：雜訊雲、漸層、流動，都是由它逐像素算出來的。原作的流場模擬與顯示各是一支。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-18-tony-motion-optical-lens-texture",
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "handwritten-fragment-shader-texture",
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "webgl",
+        "ping-pong-framebuffer",
+        "fbm"
+      ],
+      "usage": {
+        "search": [
+          "GLSL fragment shader tutorial",
+          "The Book of Shaders",
+          "Shadertoy"
+        ],
+        "ask_ai": "請寫一支 GLSL fragment shader，輸入 uv 與時間，輸出一張慢速流動的雜訊色圖。",
+        "tools": "The Book of Shaders（入門教材）、Shadertoy（線上試寫）。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "ping-pong-framebuffer",
+      "zh": "乒乓緩衝",
+      "en": "ping-pong framebuffer",
+      "aliases": [
+        "ping-pong buffer",
+        "雙緩衝",
+        "double buffering FBO"
+      ],
+      "layer": "principle",
+      "plain": "準備兩張貼圖輪流當「上一幀」與「這一幀」，因為 GPU 不能同時讀寫同一張圖。",
+      "looks_like": "讓畫面有「記憶」：這一幀的顏色是從上一幀推出來的，流體、拖尾與殘影靠它才做得到。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture"
+      ],
+      "related": [
+        "semi-lagrangian-advection",
+        "webgl",
+        "fragment-shader"
+      ],
+      "usage": {
+        "search": [
+          "ping-pong framebuffer WebGL",
+          "WebGL feedback buffer render to texture"
+        ],
+        "ask_ai": "請示範 WebGL 用兩個 framebuffer 做 ping-pong，每幀把上一幀的結果餵回 shader。",
+        "tools": "原作用兩個 texture 加兩個 framebuffer，每幀交換索引。函式庫可看 OGL 的 RenderTarget、three.js 的 WebGLRenderTarget。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "backdrop-filter",
+      "zh": "背景濾鏡",
+      "en": "backdrop-filter",
+      "aliases": [
+        "CSS backdrop-filter",
+        "背景模糊"
+      ],
+      "layer": "tech",
+      "plain": "CSS 屬性，把元素「後面」的畫面套上模糊等濾鏡，元素本身不受影響。",
+      "looks_like": "半透明面板後面的背景變得朦朧，像隔著毛玻璃看。原作是 blur(10px)，並同時寫 -webkit- 前綴。",
+      "cards": [
+        "2026-12-10-fluid-fractal-ui",
+        "2026-12-10-fluid-fractal-layout"
+      ],
+      "related": [
+        "glassmorphism"
+      ],
+      "usage": {
+        "search": [
+          "CSS backdrop-filter blur",
+          "backdrop-filter glass panel"
+        ],
+        "ask_ai": "請寫一個半透明深色玻璃控制列的 CSS，用 backdrop-filter: blur(10px)，並附 -webkit- 前綴。",
+        "tools": "純 CSS，不需要函式庫。要搭配半透明的 background，否則看不到效果。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "motion-visibility-apis",
+      "zh": "偏好減少動態與頁面可見性",
+      "en": "prefers-reduced-motion & Page Visibility API",
+      "aliases": [
+        "prefers-reduced-motion",
+        "Page Visibility API",
+        "document.hidden",
+        "visibilitychange",
+        "減少動態"
+      ],
+      "layer": "tech",
+      "plain": "兩個瀏覽器偵測：使用者有沒有要求少一點動態，以及這個分頁現在是不是在前景。",
+      "looks_like": "看不出視覺差異，但動態背景會在你切走分頁時停止運算、在系統設定了減少動態時只畫一張靜態畫面。",
+      "cards": [
+        "2026-12-10-fluid-fractal-ui",
+        "2026-12-17-attio-architecture-hero-canvas",
+        "2026-12-17-attio-architecture-outro-road",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-17-attio-architecture-data-motion",
+        "2026-12-17-attio-architecture-text-motion",
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "2026-12-20-oiloil-responsive-dual-layout",
+        "2026-12-20-oiloil-notebook-texture",
+        "2026-12-20-oiloil-article-transition-ui",
+        "scroll-driven-section-transform-ui",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-scroll-letter-fall-ui",
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-24-impermanence-interactive-explainer-ui",
+        "2026-12-25-val-dorcia-theme-wave-sound-ui",
+        "responsive-dual-interaction-layout",
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "webgl"
+      ],
+      "usage": {
+        "search": [
+          "prefers-reduced-motion",
+          "Page Visibility API visibilitychange"
+        ],
+        "ask_ai": "請幫我的 canvas 動畫加上 prefers-reduced-motion 時畫靜態畫面，以及分頁隱藏時暫停 requestAnimationFrame。",
+        "tools": "原生瀏覽器 API：matchMedia('(prefers-reduced-motion: reduce)')、document.hidden 與 visibilitychange 事件。原作兩者都有用。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "fbm",
+      "zh": "分形布朗運動（fBm）",
+      "en": "fractal Brownian motion (fBm)",
+      "aliases": [
+        "fBm",
+        "分形雜訊",
+        "fractal noise",
+        "fractional Brownian motion"
+      ],
+      "layer": "principle",
+      "plain": "把同一種雜訊用不同頻率疊好幾層，每層頻率加倍、強度減半，得到有大塊也有細節的自然紋路。",
+      "looks_like": "雲、煙、水墨暈開那種大塊起伏帶著細碎邊緣的紋路。原作疊 4 層，每層座標旋轉並乘 2.03、振幅乘 0.5。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "handwritten-fragment-shader-texture"
+      ],
+      "related": [
+        "value-noise",
+        "curl-noise",
+        "domain-warping"
+      ],
+      "usage": {
+        "search": [
+          "fBm noise shader",
+          "fractal brownian motion GLSL"
+        ],
+        "ask_ai": "請用 GLSL 寫 4 層的 fBm，每層頻率乘 2、振幅乘 0.5，並說明參數怎麼調。",
+        "tools": "The Book of Shaders 有 fBm 專章；Shadertoy 可直接試。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "value-noise",
+      "zh": "值雜訊",
+      "en": "value noise",
+      "aliases": [
+        "value-based noise"
+      ],
+      "layer": "principle",
+      "plain": "在格點上放隨機值，格點之間平滑插值，得到柔和起伏的雜訊。",
+      "looks_like": "沒有方向感的柔軟斑塊，是 fBm 最底層的積木。原作用 hash 產生格點值，再用 f*f*(3-2f) 的 smoothstep 插值。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "handwritten-fragment-shader-texture",
+        "2026-12-25-val-dorcia-field-notes-paint-texture",
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "fbm"
+      ],
+      "usage": {
+        "search": [
+          "value noise GLSL",
+          "hash function noise shader"
+        ],
+        "ask_ai": "請寫一個 GLSL 的 value noise 函式，用 hash 產生格點隨機值並做平滑插值。",
+        "tools": "自己寫約十行 GLSL 就好；進階可比較 gradient noise（Perlin、simplex）。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "curl-noise",
+      "zh": "旋度雜訊",
+      "en": "curl noise",
+      "aliases": [
+        "curl of noise",
+        "旋度場",
+        "divergence-free noise"
+      ],
+      "layer": "principle",
+      "plain": "對雜訊場取梯度再轉 90 度，得到不會匯聚也不會散開的流向場。",
+      "looks_like": "粒子或顏色沿著漩渦般的路徑流動，不會堆在一處。原作用有限差分（e=0.03）算 fBm 的旋度當流速。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture"
+      ],
+      "related": [
+        "fbm",
+        "semi-lagrangian-advection"
+      ],
+      "usage": {
+        "search": [
+          "curl noise flow field",
+          "curl noise shader fluid"
+        ],
+        "ask_ai": "請用 GLSL 對一個 fBm 做有限差分，求它的 curl 當作 2D 流速場。",
+        "tools": "原作的做法：取三次 fBm（中心、x 偏移、y 偏移），流速 = (by-a, a-bx)/e。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "domain-warping",
+      "zh": "域扭曲",
+      "en": "domain warping",
+      "aliases": [
+        "coordinate warping",
+        "座標扭曲",
+        "warped noise"
+      ],
+      "layer": "principle",
+      "plain": "先用雜訊算出一個位移，再用位移後的座標去取雜訊，也就是用雜訊去扭曲雜訊的座標。",
+      "looks_like": "紋路像液體被捲動，帶漩渦與折疊，比單純的 fBm 更有流動感。原作 w 是兩個 fBm 位移，再取 fbm(p + 3.*w)。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture"
+      ],
+      "related": [
+        "fbm",
+        "marbling"
+      ],
+      "usage": {
+        "search": [
+          "domain warping noise",
+          "Inigo Quilez warp"
+        ],
+        "ask_ai": "請用 GLSL 寫 domain warping：先算兩個 fBm 當位移，再把位移加到座標後取第三個 fBm。",
+        "tools": "可看 Inigo Quilez 關於 warp 的文章；Shadertoy 搜尋 domain warping。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "semi-lagrangian-advection",
+      "zh": "半拉格朗日平流",
+      "en": "semi-Lagrangian advection",
+      "aliases": [
+        "advection",
+        "平流",
+        "backtracing"
+      ],
+      "layer": "principle",
+      "plain": "對每個像素，沿流速反方向往回找，取上一幀那個位置的顏色，當作這一幀的顏色。",
+      "looks_like": "顏色像被水流推著走。作法穩定、不會爆掉，代價是反覆取樣會讓細節慢慢糊開（數值擴散，這是一般性質）。原作靠緩慢拉回色圖來維持畫面。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture"
+      ],
+      "related": [
+        "ping-pong-framebuffer",
+        "curl-noise"
+      ],
+      "usage": {
+        "search": [
+          "semi-Lagrangian advection shader",
+          "stable fluids advection GLSL"
+        ],
+        "ask_ai": "請寫一支 GLSL shader：用流速場對上一幀的貼圖做 semi-Lagrangian 平流，即取樣 uv - vel*dt。",
+        "tools": "原作那一行 texture2D(u_prev, v - vel*u_dt) 就是核心。可延伸看 Jos Stam 的 Stable Fluids。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "dithering",
+      "zh": "抖動",
+      "en": "dithering",
+      "aliases": [
+        "noise dither",
+        "banding 抖動",
+        "色階抖動"
+      ],
+      "layer": "technique",
+      "plain": "在輸出的顏色上加一點點隨機雜訊，把緩慢漸層的斷層打散。",
+      "looks_like": "深色漸層不再出現一圈一圈的色階紋。原作加的是約 ±1/256 的隨機雜訊，用途是避免色階斷層，肉眼看不到顆粒。有別於刻意做成顆粒圖樣的風格化抖動（如 Bayer、Floyd–Steinberg）。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-10-fluid-fractal-color",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-dark-editorial-color",
+        "handwritten-fragment-shader-texture"
+      ],
+      "related": [
+        "vignette"
+      ],
+      "usage": {
+        "search": [
+          "shader dithering banding",
+          "gradient banding fix noise"
+        ],
+        "ask_ai": "我的深色漸層背景有色階斷層，請在 GLSL 輸出前加上約 1/256 的隨機雜訊 dither。",
+        "tools": "一行 hash 雜訊即可：c += (hash(gl_FragCoord.xy) - .5)/128.。要風格化顆粒可搜尋 ordered dithering。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "vignette",
+      "zh": "暗角",
+      "en": "vignette",
+      "aliases": [
+        "vignetting",
+        "邊角壓暗"
+      ],
+      "layer": "technique",
+      "plain": "把畫面四角壓暗，視線自然集中到中間。",
+      "looks_like": "畫面中央亮、四角漸暗，像老鏡頭或電影調色。原作公式是 c *= 1. - dot(k,k)*.7，角落約壓到 65%。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-dark-editorial-color",
+        "handwritten-fragment-shader-texture"
+      ],
+      "related": [
+        "dithering"
+      ],
+      "usage": {
+        "search": [
+          "vignette shader",
+          "CSS vignette radial-gradient"
+        ],
+        "ask_ai": "請在 GLSL 最後加一個柔和的 vignette，角落壓暗約三成五。",
+        "tools": "shader 一行公式；CSS 可用 radial-gradient 疊一層透明到半透明黑。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "upsampling",
+      "zh": "低解析模擬再放大",
+      "en": "low-res simulation + upsampling",
+      "aliases": [
+        "upsampling",
+        "low-resolution simulation",
+        "render scale",
+        "解析度縮放"
+      ],
+      "layer": "technique",
+      "plain": "把最耗運算的部分在小圖上算，顯示時用平滑過濾放大到螢幕大小。",
+      "looks_like": "畫面柔焦、沒有鋸齒，但運算量小很多，適合雲霧或墨暈這類本來就柔和的內容。原作模擬寬 112／176／288px，並用 LINEAR 過濾放大。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture"
+      ],
+      "related": [
+        "webgl",
+        "ping-pong-framebuffer"
+      ],
+      "usage": {
+        "search": [
+          "WebGL render scale low resolution simulation",
+          "half resolution fluid simulation upscale"
+        ],
+        "ask_ai": "請把我的 WebGL 流體模擬改成在 176px 寬的貼圖上跑，再用 LINEAR 過濾放大顯示。",
+        "tools": "原作的做法：模擬貼圖尺寸與畫布尺寸分開，品質檔位只調模擬寬、畫布倍率與 fps 上限。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "glassmorphism",
+      "zh": "玻璃擬態",
+      "en": "glassmorphism",
+      "aliases": [
+        "frosted glass",
+        "毛玻璃",
+        "磨砂玻璃"
+      ],
+      "layer": "style",
+      "plain": "半透明加背景模糊加細亮邊的面板風格，像毛玻璃浮在背景上。",
+      "looks_like": "面板後面的圖案被糊開，邊緣有一條很淡的亮線。原作是 rgba(8,14,32,.55) 的底、blur(10px)、1px rgba(255,255,255,.14) 邊框、16px 圓角。",
+      "cards": [
+        "2026-12-10-fluid-fractal-ui",
+        "2026-12-18-tony-motion-3d-fields-texture"
+      ],
+      "related": [
+        "backdrop-filter"
+      ],
+      "usage": {
+        "search": [
+          "glassmorphism CSS",
+          "frosted glass UI"
+        ],
+        "ask_ai": "請做一個深色玻璃擬態的控制列：半透明深底、blur(10px)、1px 淡白邊、16px 圓角。",
+        "tools": "CSS 的 backdrop-filter 搭配半透明背景與細邊框。"
+      },
+      "status": "確認",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "marbling",
+      "zh": "墨流",
+      "en": "marbling (suminagashi / paper marbling)",
+      "aliases": [
+        "paper marbling",
+        "suminagashi",
+        "大理石紋",
+        "墨流"
+      ],
+      "layer": "style",
+      "plain": "傳統把墨或顏料浮在水面推出流動花紋，再拓印到紙上的手法。",
+      "looks_like": "深淺色塊像被攪動似的交纏、暈開，邊緣帶柔和漸層。原作註解把構想寫成「一張不停被水流推動的大理石紋紙（paper marbling）」，但實作是流場平流加色圖，不是模擬墨水浮水面，所以只能算風格參照。",
+      "cards": [
+        "2026-12-10-fluid-fractal-texture"
+      ],
+      "related": [
+        "domain-warping",
+        "fbm"
+      ],
+      "usage": {
+        "search": [
+          "paper marbling",
+          "suminagashi",
+          "marbling shader"
+        ],
+        "ask_ai": "請用 marbled paper／suminagashi 的風格描述一個緩慢流動的深藍與珊瑚色背景。",
+        "tools": "生成式藝術與 shader 站可搜尋同名關鍵字當風格參考。"
+      },
+      "status": "推測",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "container-query-units",
+      "zh": "容器查詢單位（cqi）",
+      "en": "container query units (cqi)",
+      "aliases": [
+        "cqi",
+        "cqw",
+        "容器查詢",
+        "container queries"
+      ],
+      "layer": "tech",
+      "plain": "CSS 長度單位，1cqi 等於外層容器（container）寬度的 1%。字級或尺寸用它，就會跟著容器寬度等比縮放，不必寫一堆斷點。",
+      "looks_like": "Five Reasons 的襯線大字在桌機是 8.62cqi，旁邊編號是 max(0.75rem, 0.862cqi)，外層是 @container；視窗變寬變窄時整面大字一起縮放。",
+      "cards": [
+        "2026-12-17-attio-architecture-typography",
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-24-impermanence-essay-figure-rhythm-layout",
+        "editorial-serif-sans-mono-typography"
+      ],
+      "related": [
+        "pointer-fine-media-query"
+      ],
+      "usage": {
+        "search": [
+          "cqi container query units font-size",
+          "CSS container queries cqi"
+        ],
+        "ask_ai": "請用 container-type: inline-size 包住這個區塊，字級改用 cqi，讓大字跟著容器寬度等比縮放。",
+        "tools": "純 CSS：外層設 container-type: inline-size，內層用 cqi／cqw。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "css-radial-gradient-drift",
+      "zh": "CSS 徑向漸層漂移",
+      "en": "drifting CSS radial-gradient blobs",
+      "aliases": [
+        "CSS radial-gradient",
+        "漂移漸層",
+        "animated gradient blobs"
+      ],
+      "layer": "tech",
+      "plain": "把多個柔邊的 CSS radial-gradient 色塊疊在一起，再用 keyframes 讓它們各自以不同週期慢慢移動、縮放。",
+      "looks_like": "章節封面是一片低飽和的霧面色塊，盯久了才看得出在慢慢流動；原作每塊 16、21 或 26 秒一輪，延遲錯開。",
+      "cards": [
+        "2026-12-17-attio-architecture-color",
+        "2026-12-17-attio-architecture-texture"
+      ],
+      "related": [
+        "mesh-gradient"
+      ],
+      "usage": {
+        "search": [
+          "CSS animated radial gradient background",
+          "floating gradient blobs CSS keyframes"
+        ],
+        "ask_ai": "請用多層 CSS radial-gradient 色塊做一片低飽和柔霧背景，每塊用不同的 16–26 秒週期緩慢漂移，並在 prefers-reduced-motion 時停止。",
+        "tools": "純 CSS，不需要函式庫。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "sticky-navigation",
+      "zh": "固定導覽（吸底／吸頂）",
+      "en": "sticky / fixed navigation",
+      "aliases": [
+        "sticky navigation",
+        "fixed navigation",
+        "吸底導覽",
+        "吸頂導覽",
+        "章節導覽"
+      ],
+      "layer": "tech",
+      "plain": "捲動時把導覽列釘在畫面邊緣（頂或底），並即時標出目前所在的段落。",
+      "looks_like": "原作在畫面底部固定一條三段章節條 Story [01]／Architecture [02]／Launch [03]，所在章節墊黑底反白，離開章節範圍就往下滑出隱藏。",
+      "cards": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-layout",
+        "2026-12-24-impermanence-essay-figure-rhythm-layout"
+      ],
+      "related": [
+        "scroll-linked-reveal",
+        "monospace-bracket-label"
+      ],
+      "usage": {
+        "search": [
+          "sticky bottom chapter navigation",
+          "scroll spy fixed nav"
+        ],
+        "ask_ai": "請做一條固定在底部的三段章節導覽，用 IntersectionObserver 判斷目前章節並反白，離開內容區時滑出隱藏。",
+        "tools": "CSS position: sticky 或 fixed，搭配 IntersectionObserver 判斷段落。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "canvas-2d",
+      "zh": "Canvas 2D",
+      "en": "Canvas 2D API",
+      "aliases": [
+        "canvas 2d",
+        "CanvasRenderingContext2D",
+        "HTML canvas"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器內建的 2D 繪圖介面，用 JavaScript 在 canvas 上畫矩形、文字、線條，不需要 GPU shader。",
+      "looks_like": "Hero 開場的字元格網、移動的小方塊、虛線球體都是 Canvas 2D 畫的（getContext(\"2d\")），畫面銳利又輕。",
+      "cards": [
+        "2026-12-17-attio-architecture-hero-canvas",
+        "2026-12-17-attio-architecture-outro-road",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "offscreen-canvas",
+        "dot-matrix-ascii-art"
+      ],
+      "usage": {
+        "search": [
+          "Canvas 2D tutorial MDN",
+          "canvas fillText grid animation"
+        ],
+        "ask_ai": "請用原生 Canvas 2D 畫一面等寬字元格網，加上沿格線移動的小方塊與打字機標題，處理 devicePixelRatio。",
+        "tools": "原生 Canvas 2D（getContext(\"2d\")）；原作沒有用 WebGL。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "offscreen-canvas",
+      "zh": "離屏畫布",
+      "en": "offscreen canvas",
+      "aliases": [
+        "離屏 canvas",
+        "document.createElement(\"canvas\")",
+        "OffscreenCanvas"
+      ],
+      "layer": "tech",
+      "plain": "先在一個不顯示的 canvas 上把重複出現的圖形畫好，之後每幀直接貼回主畫面，省下重畫的成本。",
+      "looks_like": "看不出差別，但字元與球體刻度圈不會每幀重畫，動畫比較順。原作用 document.createElement(\"canvas\") 建立離屏畫布。",
+      "cards": [
+        "2026-12-17-attio-architecture-hero-canvas",
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "canvas-2d"
+      ],
+      "usage": {
+        "search": [
+          "offscreen canvas caching drawImage",
+          "canvas pre-render sprite"
+        ],
+        "ask_ai": "請把 canvas 動畫裡重複的字元和刻度先畫到離屏 canvas，每幀用 drawImage 貼上。",
+        "tools": "document.createElement(\"canvas\") 或 OffscreenCanvas，搭配 drawImage。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "pointer-fine-media-query",
+      "zh": "細指標媒體查詢",
+      "en": "(pointer: fine) media query",
+      "aliases": [
+        "pointer: fine",
+        "pointer: coarse",
+        "hover media query"
+      ],
+      "layer": "tech",
+      "plain": "CSS 媒體查詢，判斷使用者的主要輸入是不是滑鼠、觸控板這類精細指標；觸控螢幕是 pointer: coarse。",
+      "looks_like": "看不出差別，但它決定互動方式：Five Reasons 的 hover 版只在 min-width:768px 且 pointer: fine 時啟用，手機改成點按展開。",
+      "cards": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-resolution-grid",
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-responsive-dual-layout",
+        "2026-12-20-oiloil-notebook-texture",
+        "2026-12-25-val-dorcia-fullbleed-hud-layout",
+        "responsive-dual-interaction-layout"
+      ],
+      "related": [
+        "container-query-units",
+        "hit-testing"
+      ],
+      "usage": {
+        "search": [
+          "pointer fine media query hover",
+          "@media (hover: hover) and (pointer: fine)"
+        ],
+        "ask_ai": "請讓 hover 互動只在 (pointer: fine) 的桌機啟用，觸控裝置改成點按展開。",
+        "tools": "純 CSS @media (pointer: fine)，JS 用 matchMedia。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "css-grid-0fr-1fr",
+      "zh": "CSS Grid 0fr 到 1fr 展開",
+      "en": "CSS Grid 0fr to 1fr height animation",
+      "aliases": [
+        "grid-template-rows 0fr 1fr",
+        "accordion animation CSS"
+      ],
+      "layer": "tech",
+      "plain": "用 grid-template-rows 從 0fr 變到 1fr 做高度展開動畫，不必事先知道內容高度，也不用 max-height 猜值。",
+      "looks_like": "手機版 Five Reasons 點按後，說明區平滑展開；原作 500ms、cubic-bezier(0.23, 1, 0.32, 1)。",
+      "cards": [
+        "2026-12-17-attio-architecture-ui"
+      ],
+      "related": [
+        "pointer-fine-media-query"
+      ],
+      "usage": {
+        "search": [
+          "animate height auto grid-template-rows 0fr 1fr",
+          "CSS accordion grid 0fr 1fr"
+        ],
+        "ask_ai": "請用手風琴展開：外層 display:grid，grid-template-rows 從 0fr 轉到 1fr，內層 overflow:hidden。",
+        "tools": "純 CSS。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "isometric-projection",
+      "zh": "等距視角（軸測投影）",
+      "en": "isometric projection",
+      "aliases": [
+        "isometric",
+        "軸測投影",
+        "等角投影"
+      ],
+      "layer": "principle",
+      "plain": "一種立體畫法：三個軸以固定角度畫出，沒有近大遠小，平行線永遠平行，適合畫分層結構。",
+      "looks_like": "黑底核心段的系統分層平板以斜角疊放，每層大小一致、沒有透視收縮。程式裡每層有一個 iso 值由 0 內插到 1，旋轉角是 45° × iso，透視量是 0.6 × (1 − iso)，立起後透視歸零，所以是等距投影（程式確認）。",
+      "cards": [
+        "2026-12-17-attio-architecture-texture",
+        "2026-12-17-attio-architecture-isometric-layers"
+      ],
+      "related": [
+        "dot-matrix-ascii-art",
+        "perspective-wireframe-grid"
+      ],
+      "usage": {
+        "search": [
+          "isometric illustration",
+          "isometric stack diagram"
+        ],
+        "ask_ai": "請畫一張等距視角的分層架構圖，只用細線和點陣，單色。",
+        "tools": "Figma 或 Illustrator 可用等距格線；SVG 也能用座標轉換畫。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "scroll-linked-reveal",
+      "zh": "捲動連動顯現",
+      "en": "scroll-linked reveal / scroll-driven animation",
+      "aliases": [
+        "scroll-driven animation",
+        "捲動驅動動畫",
+        "scroll-linked animation"
+      ],
+      "layer": "principle",
+      "plain": "把捲動進度對應到動畫進度：捲到哪裡，畫面就演到哪裡，例如裂開、淡入、由模糊轉清晰。",
+      "looks_like": "Hero 往下捲時字元格網裂開（進度 0→0.58），接著浮出虛線球體（0.62→0.95）；內文段落也有進入畫面時的顯現效果。",
+      "cards": [
+        "2026-12-17-attio-architecture-hero-canvas",
+        "2026-12-17-attio-architecture-outro-road",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-17-attio-architecture-text-motion",
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "scroll-driven-section-transform-ui",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-scroll-letter-fall-ui"
+      ],
+      "related": [
+        "sticky-navigation"
+      ],
+      "usage": {
+        "search": [
+          "scroll driven animation",
+          "scroll linked animation canvas"
+        ],
+        "ask_ai": "請把捲動進度 0 到 1 對應到 canvas 動畫：前段讓格網裂開，後段讓球體浮現，並在減少動態時直接顯示完成狀態。",
+        "tools": "JS 監聽 scroll 計算進度；CSS 也有 scroll-driven animations（animation-timeline）。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "spring-physics",
+      "zh": "彈簧物理",
+      "en": "spring physics",
+      "aliases": [
+        "spring animation",
+        "彈簧動畫",
+        "useSpring"
+      ],
+      "layer": "principle",
+      "plain": "用彈簧的剛度（stiffness）、阻尼（damping）和質量（mass）算出動畫，物件會帶一點延遲和慣性追上目標。",
+      "looks_like": "Five Reasons 的黑卡跟著游標移動時有輕微的拖尾感，停下來時平順收住；原作參數 stiffness 300、damping 20、mass 0.5。",
+      "cards": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-17-attio-architecture-ring-diagrams",
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui",
+        "pointer-proximity-attraction-ui",
+        "spring-physics-micro-interactions-ui",
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "related": [
+        "pointer-follow"
+      ],
+      "usage": {
+        "search": [
+          "spring animation stiffness damping mass",
+          "useSpring follow cursor"
+        ],
+        "ask_ai": "請讓卡片用彈簧跟隨游標，參數 stiffness 300、damping 20、mass 0.5。",
+        "tools": "Motion（原 Framer Motion）的 useSpring；原作打包程式裡有彈簧運算，但沒核對是哪個套件。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "hit-testing",
+      "zh": "分區命中",
+      "en": "hit testing",
+      "aliases": [
+        "命中測試",
+        "hit area",
+        "hit region"
+      ],
+      "layer": "principle",
+      "plain": "判斷指標落在哪個區域、該觸發哪個元素。可以把命中範圍畫得比元素本身大，讓互動更好觸發。",
+      "looks_like": "Five Reasons 滑到詞旁邊的空白也會點亮那個詞，因為容器被切成 3 列、每列再依相鄰兩詞的中點分區。",
+      "cards": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-ring-diagrams"
+      ],
+      "related": [
+        "pointer-follow",
+        "pointer-fine-media-query"
+      ],
+      "usage": {
+        "search": [
+          "hit testing regions pointer",
+          "Voronoi hover regions"
+        ],
+        "ask_ai": "請把 hover 事件綁在容器上，依列與相鄰項目的中點分區，讓滑到空白處也能啟用最近的項目。",
+        "tools": "JS 監聽容器的 pointermove，計算座標落在哪一區。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "hairline-grid",
+      "zh": "極細線網格",
+      "en": "hairline grid / hairline rules",
+      "aliases": [
+        "hairline",
+        "細線",
+        "1px 線框"
+      ],
+      "layer": "technique",
+      "plain": "用 1px 的淺色細線切出版面骨架，常在交點加小方點，帶出藍圖、規格書的感覺。",
+      "looks_like": "整頁左右兩條 1px 淺灰邊線（#e4e7ec），橫向分隔線兩端各有一個 5px 實心方點。",
+      "cards": [
+        "2026-12-17-attio-architecture-layout",
+        "2026-12-17-attio-architecture-texture",
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-resolution-grid",
+        "2026-12-17-attio-architecture-ring-diagrams",
+        "2026-12-17-attio-architecture-data-motion"
+      ],
+      "related": [
+        "perspective-wireframe-grid",
+        "editorial-tech-blueprint",
+        "monospace-bracket-label"
+      ],
+      "usage": {
+        "search": [
+          "hairline grid layout web design",
+          "blueprint grid layout 1px border"
+        ],
+        "ask_ai": "請用 1px 淺灰細線做版面骨架，左右兩條垂直線貫穿全頁，橫線交點放 5px 小方點。",
+        "tools": "純 CSS border 或 1px 背景線。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "mesh-gradient",
+      "zh": "網格漸層（柔霧漸層）",
+      "en": "mesh gradient",
+      "aliases": [
+        "柔霧漸層",
+        "aurora gradient"
+      ],
+      "layer": "technique",
+      "plain": "多個柔焦色塊自然融合在一起的漸層，顏色之間沒有明顯邊界，像霧或水彩。",
+      "looks_like": "章節封面是低飽和的霧面色塊：Story 偏暖米與蜜桃，Architecture 偏冷薄荷與淡藍。",
+      "cards": [
+        "2026-12-17-attio-architecture-color",
+        "2026-12-17-attio-architecture-texture"
+      ],
+      "related": [
+        "css-radial-gradient-drift"
+      ],
+      "usage": {
+        "search": [
+          "mesh gradient",
+          "soft blurred gradient background"
+        ],
+        "ask_ai": "請做一片低飽和的 mesh gradient 柔霧背景，用暖米色系，邊緣柔和。",
+        "tools": "CSS 多層 radial-gradient；設計工具可用 Figma 的漸層或雜訊效果。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "monospace-bracket-label",
+      "zh": "等寬方括號標籤",
+      "en": "monospace bracket label",
+      "aliases": [
+        "方括號標籤",
+        "等寬標籤",
+        "bracket label"
+      ],
+      "layer": "technique",
+      "plain": "用全大寫等寬字加上方括號當眉標、編號或狀態，例如 [01]、[BETA]，帶出規格書、終端機的氣味。",
+      "looks_like": "章節眉標 [THE STORY]、章節條 STORY [01]、Five Reasons 的 [01]–[05]、狀態 [BETA] 都是這種寫法；JetBrains Mono 500、12px、字距 0.05em。",
+      "cards": [
+        "2026-12-17-attio-architecture-typography",
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-17-attio-architecture-resolution-grid",
+        "2026-12-17-attio-architecture-ring-diagrams",
+        "2026-12-17-attio-architecture-data-motion",
+        "2026-12-17-attio-architecture-text-motion",
+        "2026-12-24-impermanence-serif-sans-mono-typography",
+        "2026-12-24-impermanence-essay-figure-rhythm-layout",
+        "2026-12-24-impermanence-interactive-explainer-ui",
+        "editorial-serif-sans-mono-typography"
+      ],
+      "related": [
+        "hairline-grid",
+        "editorial-tech-blueprint",
+        "text-scramble"
+      ],
+      "usage": {
+        "search": [
+          "monospace label brackets design",
+          "[01] monospace eyebrow label"
+        ],
+        "ask_ai": "請用等寬字全大寫加方括號做章節眉標與編號，字級 12px、字距 0.05em。",
+        "tools": "純 CSS：font-family 等寬、text-transform: uppercase、letter-spacing。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "perspective-wireframe-grid",
+      "zh": "透視線框網格",
+      "en": "perspective wireframe grid",
+      "aliases": [
+        "透視網格",
+        "地平線網格",
+        "perspective grid"
+      ],
+      "layer": "technique",
+      "plain": "往地平線消失點收斂的點線平面，用在畫面底部或背景，拉出空間深度。",
+      "looks_like": "收尾處襯線大標與雙格按鈕下方，有一片由細點排成、往上收斂的地平線網格。",
+      "cards": [
+        "2026-12-17-attio-architecture-layout",
+        "2026-12-17-attio-architecture-texture",
+        "2026-12-17-attio-architecture-outro-road",
+        "2026-12-18-tony-motion-3d-fields-texture"
+      ],
+      "related": [
+        "hairline-grid",
+        "isometric-projection"
+      ],
+      "usage": {
+        "search": [
+          "perspective grid background",
+          "wireframe horizon grid"
+        ],
+        "ask_ai": "請在頁尾做一片往地平線收斂的透視點線網格，單色、極細。",
+        "tools": "SVG 線條，或 Canvas 2D 畫點線。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "dot-matrix-ascii-art",
+      "zh": "點陣／字元圖",
+      "en": "dot-matrix / ASCII art",
+      "aliases": [
+        "ASCII art",
+        "點陣圖",
+        "字元藝術"
+      ],
+      "layer": "technique",
+      "plain": "用排列整齊的點或文字字元拼出圖形或立體曲面，帶有早期電腦螢幕的質感。",
+      "looks_like": "Hero 的格網由等寬字元 -、¦、+ 組成；黑底核心段的等距分層平板由細點陣構成。",
+      "cards": [
+        "2026-12-17-attio-architecture-hero-canvas",
+        "2026-12-17-attio-architecture-texture",
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-17-attio-architecture-resolution-grid",
+        "2026-12-17-attio-architecture-text-motion",
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "2026-12-25-val-dorcia-paper-ink-lime-color"
+      ],
+      "related": [
+        "canvas-2d",
+        "isometric-projection"
+      ],
+      "usage": {
+        "search": [
+          "ASCII art animation",
+          "dot matrix illustration"
+        ],
+        "ask_ai": "請用等寬字元 -、|、+ 畫一面格網背景，並用點陣拼出等距分層圖。",
+        "tools": "Canvas 2D fillText 畫字元；SVG 或 CSS 可排點陣。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "pointer-follow",
+      "zh": "跟隨游標",
+      "en": "pointer follow / cursor follower",
+      "aliases": [
+        "cursor follower",
+        "跟隨滑鼠"
+      ],
+      "layer": "technique",
+      "plain": "讓一個元素跟著游標移動，通常加上延遲或彈簧，做出輕盈的跟隨感。",
+      "looks_like": "Five Reasons 滑到某個詞時，一張黑底說明卡跟著游標移動，並依左右位置自動換邊避免出界。",
+      "cards": [
+        "2026-12-17-attio-architecture-ui",
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-optical-lens-texture",
+        "pointer-proximity-attraction-ui",
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-24-impermanence-interactive-explainer-ui",
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "spring-physics",
+        "hit-testing"
+      ],
+      "usage": {
+        "search": [
+          "cursor follower tooltip",
+          "follow mouse spring"
+        ],
+        "ask_ai": "請做一張跟隨游標的說明卡，用彈簧延遲跟隨，游標靠右時卡片自動移到左側。",
+        "tools": "JS pointermove 取得座標，搭配彈簧或 CSS transition。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "editorial-tech-blueprint",
+      "zh": "編輯感科技風（技術藍圖風）",
+      "en": "editorial tech / technical blueprint style",
+      "aliases": [
+        "技術藍圖風",
+        "editorial design",
+        "blueprint style"
+      ],
+      "layer": "style",
+      "plain": "把雜誌式的細襯線大標，和 1px 工程細線、等寬索引標籤混在一起的視覺風格。",
+      "looks_like": "整頁黑白灰，襯線大標不加粗，編號用等寬方括號，細線交點有小方點，像雜誌內頁遇上工程圖（風格名稱為歸納，推測）。",
+      "cards": [
+        "2026-12-17-attio-architecture-typography",
+        "2026-12-17-attio-architecture-layout",
+        "editorial-serif-sans-mono-typography"
+      ],
+      "related": [
+        "hairline-grid",
+        "monospace-bracket-label"
+      ],
+      "usage": {
+        "search": [
+          "editorial tech website design",
+          "blueprint style web design serif monospace"
+        ],
+        "ask_ai": "請用 editorial tech／technical blueprint 風格：細襯線大標、1px 細線骨架、等寬方括號編號、黑白灰配色。",
+        "tools": "風格參照，沒有特定工具。"
+      },
+      "status": "推測",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "scroll-runway",
+      "zh": "捲動跑道",
+      "en": "scroll runway / pinned scroll section",
+      "aliases": [
+        "scroll runway",
+        "pinned section",
+        "sticky scroll",
+        "捲動距離換時間軸"
+      ],
+      "layer": "technique",
+      "plain": "把一段做得比畫面高很多的區塊，加上釘在畫面上的內容；使用者捲過這段多出來的高度時，畫面不動，動畫照捲動進度往前演。",
+      "looks_like": "頁面底部那段高 290svh 的收尾：畫面釘住不動，往下捲時球體升起、變形成道路，再持續往前推進。",
+      "cards": [
+        "2026-12-17-attio-architecture-outro-road",
+        "2026-12-17-attio-architecture-isometric-layers"
+      ],
+      "related": [
+        "scroll-linked-reveal",
+        "sticky-navigation",
+        "sticky-scroll-keyframes"
+      ],
+      "usage": {
+        "search": [
+          "scroll runway sticky pinned section",
+          "scroll driven animation tall section sticky"
+        ],
+        "ask_ai": "請做一段 300svh 高的區塊，內層 sticky 釘住一個畫面，把捲動進度換算成動畫時間軸，分段控制進場、變形與循環。",
+        "tools": "CSS sticky 加高容器；捲動進度可用 JS 監聽 scroll，或動畫函式庫的 scroll progress。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "vanishing-point-morph",
+      "zh": "消失點逐點變形",
+      "en": "vanishing point morph / point-by-point morph",
+      "aliases": [
+        "point-by-point morph",
+        "shape morph",
+        "逐點變形",
+        "球面轉透視"
+      ],
+      "layer": "principle",
+      "plain": "兩個圖形用同一組線和取樣點，把每個點從起點位置慢慢移到終點位置，讓一個形狀連續變成另一個形狀；這裡把球體的極點對到透視道路的消失點。",
+      "looks_like": "虛線經緯球體的北極滑到地平線中央，經線往兩側攤平成放射狀縱線，緯線展開成近寬遠窄的橫線，整個球體變成一條往前延伸的道路。",
+      "cards": [
+        "2026-12-17-attio-architecture-outro-road"
+      ],
+      "related": [
+        "perspective-wireframe-grid",
+        "cubic-hermite-spline",
+        "scroll-runway"
+      ],
+      "usage": {
+        "search": [
+          "point by point morph animation",
+          "globe to grid morph",
+          "svg path morph same point count"
+        ],
+        "ask_ai": "請把一個經緯線球體逐點變形成透視網格：兩端用相同數量的線與取樣點，極點對應消失點，每個點線性內插，變形進度套 easeInOut。",
+        "tools": "Canvas 2D 或 SVG 都可逐點內插；路徑變形也有 flubber 這類工具。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "cubic-hermite-spline",
+      "zh": "三次 Hermite 樣條",
+      "en": "cubic Hermite spline",
+      "aliases": [
+        "Hermite spline",
+        "cubic Hermite interpolation",
+        "三次埃爾米特樣條"
+      ],
+      "layer": "principle",
+      "plain": "一種穿過指定點的平滑曲線：每一段用兩端的位置和切線（斜率）算出三次多項式，讓曲線在接點處平滑。",
+      "looks_like": "透視道路的橫線間距近處疏、遠處密，而且往前推進時線與線之間的移動平順，不會忽快忽慢或跳動。",
+      "cards": [
+        "2026-12-17-attio-architecture-outro-road"
+      ],
+      "related": [
+        "vanishing-point-morph",
+        "perspective-wireframe-grid"
+      ],
+      "usage": {
+        "search": [
+          "cubic hermite spline interpolation",
+          "hermite spline perspective grid spacing"
+        ],
+        "ask_ai": "請用三次 Hermite 樣條，依一組透視橫線的位置算出任意深度的間距，讓網格往前循環推進時保持平順。",
+        "tools": "自行實作公式即可；也可查 graphics gems 或數學函式庫的 spline 功能。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "sticky-scroll-keyframes",
+      "zh": "黏滯捲動關鍵影格",
+      "en": "sticky scroll keyframes",
+      "aliases": [
+        "scroll keyframes",
+        "捲動關鍵影格",
+        "pinned keyframe animation"
+      ],
+      "layer": "technique",
+      "plain": "把畫面釘住（sticky），再用捲動進度在一串預先設定的關鍵影格之間內插，讓畫面像播放一段分段動畫。",
+      "looks_like": "黑底三層堆疊段：畫面不動，往下捲時平板依序從平面立成等距、疊起來，最後浮出外框；原作有 7 個關鍵影格，時間軸 0 → 4.736。",
+      "cards": [
+        "2026-12-17-attio-architecture-isometric-layers"
+      ],
+      "related": [
+        "scroll-runway",
+        "scroll-linked-reveal"
+      ],
+      "usage": {
+        "search": [
+          "scroll driven keyframes sticky section",
+          "pinned scroll animation keyframes"
+        ],
+        "ask_ai": "請做一個 sticky 釘住的區塊，依捲動進度在 7 個關鍵影格之間內插三層平板的位置，從平面轉成等距堆疊。",
+        "tools": "CSS position: sticky 加 JS 捲動進度；動畫函式庫也常提供 keyframes 內插。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "svg-3d-projection",
+      "zh": "SVG 3D 投影",
+      "en": "SVG 3D projection",
+      "aliases": [
+        "3D projection",
+        "orthographic projection",
+        "SVG 線框球體"
+      ],
+      "layer": "principle",
+      "plain": "在程式裡用三維座標做旋轉，再把點投到平面上，最後用 SVG 路徑畫出來；不需要 WebGL 或 canvas。",
+      "looks_like": "Data Connectors 的線框球體：經緯線分成正面（深）與背面（淺）兩層，五個標誌沿傾斜軌道繞行，依深度縮放。",
+      "cards": [
+        "2026-12-17-attio-architecture-data-motion"
+      ],
+      "related": [
+        "inertial-drag",
+        "hairline-grid"
+      ],
+      "usage": {
+        "search": [
+          "SVG 3D wireframe globe projection",
+          "javascript rotate 3d points project 2d svg"
+        ],
+        "ask_ai": "請用 JavaScript 旋轉三維點並投影到平面，用 SVG 畫一個虛線經緯線球體，正面與背面分開畫。",
+        "tools": "原生 JS 加 SVG path；也可參考 d3-geo 的正交投影。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "inertial-drag",
+      "zh": "慣性拖曳衰減",
+      "en": "inertial drag / momentum decay",
+      "aliases": [
+        "inertia",
+        "momentum scrolling",
+        "慣性滑動",
+        "放手慣性"
+      ],
+      "layer": "principle",
+      "plain": "拖曳時記錄速度，放手後讓物件照這個速度繼續動，再用指數衰減讓它慢慢停下來。",
+      "looks_like": "Data Connectors 的球體：左右拖曳旋轉，放手後還會轉一段再停；原作每幀把速度乘上 exp(−3·dt)，速度限制在 ±12，停頓超過 100 毫秒才放手就不帶慣性。",
+      "cards": [
+        "2026-12-17-attio-architecture-data-motion"
+      ],
+      "related": [
+        "svg-3d-projection",
+        "spring-physics"
+      ],
+      "usage": {
+        "search": [
+          "drag inertia momentum decay exponential",
+          "pointer drag fling velocity decay"
+        ],
+        "ask_ai": "請讓 SVG 球體可以左右拖曳旋轉，放手後保留慣性，速度每幀乘上 exp(-3*dt) 衰減。",
+        "tools": "原生 Pointer Events（setPointerCapture）加 requestAnimationFrame。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "golden-ratio-stagger",
+      "zh": "黃金比例錯開",
+      "en": "golden ratio stagger / low-discrepancy stagger",
+      "aliases": [
+        "golden ratio sequence",
+        "0.618 stagger",
+        "低差異序列錯開"
+      ],
+      "layer": "principle",
+      "plain": "用序號乘上 0.618 後取小數部分當作延遲，讓一連串元素的出現時間錯開，而且看起來不規律、分布均勻。",
+      "looks_like": "One System 兩組圓環的交點：最多 128 顆小光點不同時出現，而是零散地依序彈出；原作延遲是 ((0.618034 × 序號) % 1) × 0.5。",
+      "cards": [
+        "2026-12-17-attio-architecture-ring-diagrams"
+      ],
+      "related": [
+        "overshoot-easing"
+      ],
+      "usage": {
+        "search": [
+          "golden ratio stagger animation delay",
+          "low discrepancy sequence animation"
+        ],
+        "ask_ai": "請讓交點上的小光點依 ((0.618 * i) % 1) * 0.5 秒錯開出現，不要同時亮。",
+        "tools": "任何 JS 或 CSS animation-delay 都能用。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "overshoot-easing",
+      "zh": "過衝緩動",
+      "en": "overshoot easing / back easing",
+      "aliases": [
+        "back ease out",
+        "easeOutBack",
+        "回彈緩動"
+      ],
+      "layer": "principle",
+      "plain": "動畫超過目標值一點再彈回來，讓元素出現時有輕微的彈跳感。",
+      "looks_like": "交點光點、三層堆疊的引線節點、Data Connectors 與 Agent Scale 的節點彈出，都以稍微超過再收回的方式出現；原作用 cubic-bezier(0.34, 1.56, 0.64, 1)。",
+      "cards": [
+        "2026-12-17-attio-architecture-isometric-layers",
+        "2026-12-17-attio-architecture-ring-diagrams",
+        "2026-12-17-attio-architecture-data-motion",
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-typography-play-typography",
+        "spring-physics-micro-interactions-ui"
+      ],
+      "related": [
+        "golden-ratio-stagger",
+        "spring-physics"
+      ],
+      "usage": {
+        "search": [
+          "easeOutBack cubic-bezier",
+          "cubic-bezier(0.34, 1.56, 0.64, 1)"
+        ],
+        "ask_ai": "請讓小圓點出現時從 0.6 倍放大到 1，使用 cubic-bezier(0.34, 1.56, 0.64, 1) 的輕微過衝。",
+        "tools": "CSS cubic-bezier；動畫函式庫的 back / spring 設定。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "text-scramble",
+      "zh": "文字亂碼定字",
+      "en": "text scramble / decode text effect",
+      "aliases": [
+        "scramble text",
+        "decode effect",
+        "亂碼文字",
+        "文字解碼效果"
+      ],
+      "layer": "technique",
+      "plain": "先把文字換成隨機字元，再由左往右逐字還原成原文，像在解碼。",
+      "looks_like": "[...] 眉標進場時先亂碼再逐字定字（每拍 0.045 秒）；章節條與收尾按鈕 hover 時也會亂碼後還原（每拍 40 毫秒，亂碼字元是 $/^+#~|&<>\\=*%）；Launch 背景字元捲入時亂碼 2–4 拍再定字。",
+      "cards": [
+        "2026-12-17-attio-architecture-text-motion"
+      ],
+      "related": [
+        "monospace-bracket-label",
+        "blur-reveal",
+        "proximity-field"
+      ],
+      "usage": {
+        "search": [
+          "text scramble effect javascript",
+          "decode text animation hover"
+        ],
+        "ask_ai": "請做一個文字亂碼效果：hover 時先全部變成隨機符號，再每 40ms 由左往右逐字還原。",
+        "tools": "原生 JS setInterval 換字；也有現成的 scramble 小函式庫。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "blur-reveal",
+      "zh": "模糊顯現",
+      "en": "blur reveal / blur-in",
+      "aliases": [
+        "blur in",
+        "focus reveal",
+        "由模糊轉清晰"
+      ],
+      "layer": "technique",
+      "plain": "元素進場時從模糊加透明，過渡到清晰，像鏡頭對焦。",
+      "looks_like": "內文段落進場時從 6px 模糊、透明變成清晰，0.7 秒、cubic-bezier(0.23, 1, 0.32, 1)，同一區的段落錯開 0.08 秒。",
+      "cards": [
+        "2026-12-17-attio-architecture-text-motion"
+      ],
+      "related": [
+        "text-scramble",
+        "scroll-linked-reveal"
+      ],
+      "usage": {
+        "search": [
+          "blur reveal animation css",
+          "filter blur fade in on scroll"
+        ],
+        "ask_ai": "請讓段落進場時從 blur(6px) 和透明過渡到清晰，0.7 秒，段落之間錯開 0.08 秒。",
+        "tools": "CSS filter: blur() 加 transition 或 IntersectionObserver。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "proximity-field",
+      "zh": "游標近距離感應場",
+      "en": "cursor proximity effect / proximity field",
+      "aliases": [
+        "proximity hover",
+        "distance-based interaction",
+        "距離感應"
+      ],
+      "layer": "technique",
+      "plain": "依元素和游標的距離決定效果強度：越靠近變化越大，超出半徑就沒有反應。",
+      "looks_like": "Launch 背景字元：滑鼠 160px 內的字元變亮，越近越亮，並有較高機率變成亂碼；接近程度是 1 − (距離/160)²。",
+      "cards": [
+        "2026-12-17-attio-architecture-text-motion",
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "pointer-proximity-attraction-ui",
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "related": [
+        "text-scramble",
+        "pointer-follow"
+      ],
+      "usage": {
+        "search": [
+          "cursor proximity effect",
+          "distance based hover effect javascript"
+        ],
+        "ask_ai": "請讓背景字元在滑鼠 160px 內依距離變亮，接近程度用 1 - (d/160)^2，並隨機觸發亂碼。",
+        "tools": "原生 JS pointermove 計算距離，寫入 CSS 變數。"
+      },
+      "status": "確認",
+      "added": "2026-12-17"
+    },
+    {
+      "id": "threejs-r3f",
+      "zh": "Three.js／React Three Fiber",
+      "en": "Three.js / React Three Fiber",
+      "aliases": [
+        "Three.js",
+        "R3F",
+        "WebGL 3D 框架"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器最常用的 3D 繪圖引擎，R3F 則是把它包成 React 元件寫法的版本。",
+      "looks_like": "網頁裡可以直接用滑鼠旋轉、變形、打光的 3D 緞帶、玻璃球、線框山景或零食袋。",
+      "cards": [
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui",
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "webgl",
+        "fragment-shader",
+        "cloth-mesh-deformation"
+      ],
+      "usage": {
+        "search": [
+          "React Three Fiber interactive mesh",
+          "Three.js shader playground",
+          "R3F drei materials"
+        ],
+        "ask_ai": "請用 React Three Fiber 寫一個會隨滑鼠座標變形的 3D 曲面，加上柔和的攝影棚打光與阻尼回位。",
+        "tools": "Three.js、@react-three/fiber、@react-three/drei"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "svg-displacement-filter",
+      "zh": "SVG 位移濾鏡",
+      "en": "SVG Displacement Filter (feDisplacementMap)",
+      "aliases": [
+        "feDisplacementMap",
+        "SVG 折射濾鏡"
+      ],
+      "layer": "tech",
+      "plain": "用一張灰階或彩色貼圖去推擠 SVG／HTML 元素的像素位置，不用寫 WebGL 就能做出水波或玻璃折射。",
+      "looks_like": "放大鏡邊緣微微扭曲的玻璃折射感，或像水彩在紙上晃動暈開的邊緣波動。",
+      "cards": [
+        "2026-12-18-tony-motion-optical-lens-texture"
+      ],
+      "related": [
+        "optical-refraction",
+        "fragment-shader",
+        "css-clip-path-mask"
+      ],
+      "usage": {
+        "search": [
+          "SVG feDisplacementMap glass lens",
+          "CSS filter url feDisplacementMap refraction"
+        ],
+        "ask_ai": "請用 SVG 的 feDisplacementMap 搭配徑向漸層貼圖，做出一個跟隨滑鼠的圓形玻璃折射濾鏡。",
+        "tools": "原生 SVG <filter>、CSS filter: url(#id)"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "css-clip-path-mask",
+      "zh": "CSS 遮罩與裁切",
+      "en": "CSS Clip-Path & Mask",
+      "aliases": [
+        "clip-path",
+        "mask-image",
+        "CSS 圓形遮罩"
+      ],
+      "layer": "tech",
+      "plain": "用幾何形狀或漸層圖當作剪刀，只讓元素的局部區域露出來，還可以用 CSS 變數即時跟著游標移動。",
+      "looks_like": "滑鼠滑過去時，圓圈裡露出清晰原圖、圈外維持馬賽克，或票券邊緣切出內凹半圓齒孔。",
+      "cards": [
+        "2026-12-18-tony-motion-optical-lens-texture",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "pixelation-reveal",
+        "pointer-follow",
+        "perforated-ticket-edge"
+      ],
+      "usage": {
+        "search": [
+          "CSS clip-path circle mouse follow",
+          "CSS mask-image spotlight reveal"
+        ],
+        "ask_ai": "請用兩層重疊的圖片搭配 CSS clip-path: circle() 和游標座標變數，做出滑鼠移過才變清晰的窺視圓鏡。",
+        "tools": "原生 CSS clip-path、mask-image"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "magnetic-button-physics",
+      "zh": "磁力吸附互動",
+      "en": "Magnetic Button Physics",
+      "aliases": [
+        "磁吸按鈕",
+        "magnetic hover"
+      ],
+      "layer": "principle",
+      "plain": "游標靠近按鈕時，按鈕像有磁鐵一樣往游標方向微幅偏移，移開後再帶彈簧彈回原位。",
+      "looks_like": "整顆按鈕或圖示被滑鼠輕輕吸著走，點擊時還會往內縮再彈回，手感像實體微動開關。",
+      "cards": [
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "pointer-proximity-attraction-ui"
+      ],
+      "related": [
+        "spring-physics",
+        "pointer-follow",
+        "proximity-field"
+      ],
+      "usage": {
+        "search": [
+          "magnetic button javascript spring",
+          "framer motion magnetic button"
+        ],
+        "ask_ai": "請幫我寫一個磁力吸附按鈕，游標移入時最多朝游標偏移 14px，離開後用彈簧物理平滑彈回中心。",
+        "tools": "Motion (Framer Motion)、GSAP quickTo、原生 Pointer Events"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "layered-3d-parallax",
+      "zh": "多層 Z 軸視差",
+      "en": "Layered 3D Parallax",
+      "aliases": [
+        "3D 分層景深",
+        "translateZ parallax"
+      ],
+      "layer": "principle",
+      "plain": "把同一張卡片裡的背景、中景、前景排在不同的 Z 軸深度上，傾斜卡片時各層移動速度不同，立體感就出來了。",
+      "looks_like": "像立體紙雕卡片或浮起的郵票，滑鼠晃動時上層郵戳與下層山景拉開明顯景深。",
+      "cards": [
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui"
+      ],
+      "related": [
+        "tactile-ui",
+        "spring-physics",
+        "isometric-projection"
+      ],
+      "usage": {
+        "search": [
+          "CSS preserve-3d layered card parallax",
+          "3D tilt card translateZ layers"
+        ],
+        "ask_ai": "請用 CSS perspective 與 transform-style: preserve-3d，做一張 hover 時內部三層圖案依不同 translateZ 位移的立體卡片。",
+        "tools": "原生 CSS 3D Transforms、vanilla-tilt.js、Motion"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "cloth-mesh-deformation",
+      "zh": "網格變形與撕裂物理",
+      "en": "Mesh Deformation & Tearable Cloth",
+      "aliases": [
+        "布料物理",
+        "tearable mesh",
+        "頂點變形"
+      ],
+      "layer": "principle",
+      "plain": "把平面或 3D 表面切成很多互相連接的質點與彈簧，拖曳時整塊會跟著起皺拉伸，拉力超過上限就斷開撕裂。",
+      "looks_like": "拉動零食袋頂部時鋁箔同步起皺並沿線撕開，或是拖曳 3D 緞帶時像厚橡皮筋一樣彈性扭轉。",
+      "cards": [
+        "2026-12-18-tony-motion-3d-fields-texture",
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui"
+      ],
+      "related": [
+        "threejs-r3f",
+        "webgl",
+        "spring-physics"
+      ],
+      "usage": {
+        "search": [
+          "Verlet integration tearable cloth JS",
+          "Three.js interactive mesh deformation"
+        ],
+        "ask_ai": "請用 Verlet 質點彈簧網格或 Three.js 頂點位移，示範滑鼠拖曳時產生起皺與沿線撕開的物理互動。",
+        "tools": "Three.js、Matter.js、Verlet Physics"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "particle-burst",
+      "zh": "粒子爆裂",
+      "en": "Particle Burst",
+      "aliases": [
+        "放射粒子",
+        "confetti burst",
+        "微粒回饋"
+      ],
+      "layer": "principle",
+      "plain": "點擊瞬間從觸發點朝四周隨機角度射出短線、圓點或幾何小片，快速減速並淡出，用來強化成就感或慶祝回饋。",
+      "looks_like": "按下拍手或按讚鈕時，周圍炸開一圈橘紅短線火花，約 0.4 秒內乾淨散去。",
+      "cards": [
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "spring-physics-micro-interactions-ui",
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "squash-and-stretch",
+        "spring-physics",
+        "overshoot-easing"
+      ],
+      "usage": {
+        "search": [
+          "CSS SVG particle burst button click",
+          "mo.js burst microinteraction"
+        ],
+        "ask_ai": "請幫我寫一個點擊計數膠囊按鈕，按下時從周圍放射出 10 條短線粒子並快速淡出，不依賴大型套件。",
+        "tools": "SVG + CSS Keyframes、canvas-confetti、Motion"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "squash-and-stretch",
+      "zh": "壓扁與拉伸",
+      "en": "Squash and Stretch",
+      "aliases": [
+        "擠壓拉伸",
+        "彈性形變"
+      ],
+      "layer": "principle",
+      "plain": "傳統動畫 12 原則之一：物體受壓時變扁變寬、彈起時拉長變窄，體積感不變，讓生硬的 UI 瞬間有生命力。",
+      "looks_like": "膠囊按鈕按下瞬間稍微壓扁，放開時往上微彈拉長再迅速穩住。",
+      "cards": [
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "spring-physics-micro-interactions-ui"
+      ],
+      "related": [
+        "spring-physics",
+        "overshoot-easing",
+        "particle-burst"
+      ],
+      "usage": {
+        "search": [
+          "UI button squash and stretch animation",
+          "scaleX scaleY spring button"
+        ],
+        "ask_ai": "請幫這顆按鈕加上按下時 scale(1.06, 0.88) 壓扁、放開時帶輕微過衝回彈到 scale(1, 1) 的動態。",
+        "tools": "CSS Transform、Motion (Framer Motion)、GSAP"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "pixelation-reveal",
+      "zh": "像素化還原遮罩",
+      "en": "Pixelation Reveal Mask",
+      "aliases": [
+        "馬賽克還原",
+        "pixelate reveal"
+      ],
+      "layer": "technique",
+      "plain": "把原圖先降解析度變成粗馬賽克當底層，再用滑鼠控制的遮罩局部還原成高清原圖。",
+      "looks_like": "整張人像被重度像素化，只有圓形游標滑過的地方瞬間清楚銳利。",
+      "cards": [
+        "2026-12-18-tony-motion-optical-lens-texture"
+      ],
+      "related": [
+        "css-clip-path-mask",
+        "pointer-follow",
+        "optical-refraction"
+      ],
+      "usage": {
+        "search": [
+          "interactive pixelate reveal hover",
+          "image-rendering pixelated mask reveal"
+        ],
+        "ask_ai": "請做一個雙層圖片互動：底層用粗馬賽克呈現，滑鼠拖曳的圓形範圍內還原成高解析原圖，圓圈邊緣加細白框。",
+        "tools": "CSS image-rendering: pixelated + clip-path、Canvas 2D、WebGL"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "optical-refraction",
+      "zh": "光學玻璃折射",
+      "en": "Optical Glass Refraction",
+      "aliases": [
+        "玻璃折射",
+        "凸透鏡放大",
+        "liquid glass lens"
+      ],
+      "layer": "technique",
+      "plain": "模擬光線穿過曲面玻璃時的彎折與局部放大，讓透明圓鏡邊緣產生微妙的影像拉伸與高光環。",
+      "looks_like": "在風景照上拖曳一片真玻璃放大鏡，鏡心清晰微放大、邊緣像厚玻璃一樣微微彎折景物。",
+      "cards": [
+        "2026-12-18-tony-motion-optical-lens-texture",
+        "pointer-proximity-attraction-ui"
+      ],
+      "related": [
+        "svg-displacement-filter",
+        "fragment-shader",
+        "glassmorphism"
+      ],
+      "usage": {
+        "search": [
+          "WebGL magnifying glass refraction shader",
+          "liquid glass refraction CSS SVG"
+        ],
+        "ask_ai": "請寫一個圓形放大鏡著色器（或 SVG 位移濾鏡），鏡內放大 1.2 倍且在圓周外緣 20% 加上凸透鏡折射扭曲與細亮邊。",
+        "tools": "GLSL Fragment Shader、SVG feDisplacementMap、Three.js MeshPhysicalMaterial"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "radial-menu",
+      "zh": "放射弧形選單",
+      "en": "Radial Menu",
+      "aliases": [
+        "圓弧快捷選單",
+        "pie menu",
+        "fan-out menu"
+      ],
+      "layer": "technique",
+      "plain": "把 3–5 個次要動作收在一顆主按鈕後面，點擊後沿著圓弧或半圓依序彈出，省空間又有節奏感。",
+      "looks_like": "黑色 + 圓鈕轉成 ×，上方像開扇一樣彈出四顆白色小圓圖示鈕。",
+      "cards": [
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "spring-physics-micro-interactions-ui"
+      ],
+      "related": [
+        "spring-physics",
+        "overshoot-easing"
+      ],
+      "usage": {
+        "search": [
+          "radial arc menu spring animation",
+          "floating action button fan out CSS"
+        ],
+        "ask_ai": "請用極座標（cos/sin）計算 4 顆子按鈕的半圓弧位置，點擊主按鈕時用彈簧物理加上 35ms 交錯延遲彈出。",
+        "tools": "CSS Transform + Transition Delay、Motion (Framer Motion)"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "print-misregistration",
+      "zh": "印刷套色錯位",
+      "en": "Print Misregistration",
+      "aliases": [
+        "孔版錯位",
+        "Risograph misregistration",
+        "雙色疊印"
+      ],
+      "layer": "technique",
+      "plain": "刻意把青、紅兩層文字或圖案稍微錯開幾像素並用正片疊底混色，模擬傳統孔版或活版印刷沒對準的有機質感。",
+      "looks_like": "紙紋底上青色與紅色大字交疊出深墨色，左下還留著十字對位標與色票，並微微抖動。",
+      "cards": [
+        "2026-12-18-tony-motion-typography-play-typography"
+      ],
+      "related": [
+        "overshoot-easing"
+      ],
+      "usage": {
+        "search": [
+          "CSS mix-blend-mode multiply risograph effect",
+          "print misregistration typography web"
+        ],
+        "ask_ai": "請用 CSS 偽元素複製同一段大字，分別上青色與珊瑚紅並設 mix-blend-mode: multiply，加上微幅隨機錯位動畫與十字對位標。",
+        "tools": "CSS mix-blend-mode: multiply、SVG 濾鏡"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "segmented-sliding-pill",
+      "zh": "滑動底塊分段切換器",
+      "en": "Sliding Pill Segmented Control",
+      "aliases": [
+        "分段膠囊切換",
+        "sliding indicator",
+        "layoutId pill"
+      ],
+      "layer": "technique",
+      "plain": "一排選項共用一塊實心底色膠囊，切換選項時底塊不是瞬間換人，而是帶著彈簧平滑滑過去包住新選項。",
+      "looks_like": "收據上 0% / 10% / 15% 之間有一塊白色圓角底塊，點哪個就溜過去並微微彈一下。",
+      "cards": [
+        "2026-12-18-tony-motion-pointer-physics-ui",
+        "2026-12-18-tony-motion-micro-cards-layout",
+        "spring-physics-micro-interactions-ui"
+      ],
+      "related": [
+        "spring-physics",
+        "overshoot-easing",
+        "tactile-ui"
+      ],
+      "usage": {
+        "search": [
+          "framer motion layoutId segmented control",
+          "CSS sliding pill tab indicator"
+        ],
+        "ask_ai": "請做一個分段切換膠囊，點擊選項時白色底塊使用彈簧動畫平滑滑到對應項目下方。",
+        "tools": "Motion (layoutId)、CSS transform translateX"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "perforated-ticket-edge",
+      "zh": "齒孔／鋸齒紙邊",
+      "en": "Perforated & Serrated Edge",
+      "aliases": [
+        "票券齒孔",
+        "收據鋸齒邊",
+        "郵票齒邊"
+      ],
+      "layer": "technique",
+      "plain": "用 CSS 徑向或圓錐漸層遮罩在卡片邊緣切出郵票齒孔、票券左右半圓缺口或收據底部鋸齒，瞬間建立實體紙張聯想。",
+      "looks_like": "票券中段兩側內凹的半圓缺口、郵票四周規則的半圓齒邊、收據下緣一排小三角撕齒。",
+      "cards": [
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui",
+        "2026-12-18-tony-motion-micro-cards-layout"
+      ],
+      "related": [
+        "tactile-ui",
+        "css-clip-path-mask"
+      ],
+      "usage": {
+        "search": [
+          "CSS mask ticket notch perforated edge",
+          "CSS serrated receipt edge conic-gradient"
+        ],
+        "ask_ai": "請用純 CSS mask（radial-gradient 與 conic-gradient）幫卡片做出票券左右內凹齒孔與收據底部鋸齒邊。",
+        "tools": "原生 CSS mask-image、SVG clipPath"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "synthwave-retro-grid",
+      "zh": "合成波復古線框風",
+      "en": "Synthwave Retro Grid",
+      "aliases": [
+        "Outrun 風格",
+        "蒸汽波線框",
+        "80s wireframe"
+      ],
+      "layer": "style",
+      "plain": "源自 1980 年代科幻海報與電玩美學：深紫夜空、水平切紋落日、發光霓虹紫／青透視線框山谷。",
+      "looks_like": "深紫星空底下鋪開無限延伸的霓虹紫線框山景，遠方掛著一顆橘黃橫紋夕陽。",
+      "cards": [
+        "2026-12-18-tony-motion-3d-fields-texture"
+      ],
+      "related": [
+        "perspective-wireframe-grid",
+        "webgl",
+        "threejs-r3f"
+      ],
+      "usage": {
+        "search": [
+          "synthwave wireframe terrain Three.js",
+          "outrun retro grid sunset CSS WebGL"
+        ],
+        "ask_ai": "請用 Three.js 做一個復古合成波 3D 線框山谷，搭配深紫夜空、橫條切紋橘黃落日，並讓鏡頭隨滑鼠微幅視差傾斜。",
+        "tools": "Three.js Wireframe Material、GLSL Shader"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "tactile-ui",
+      "zh": "觸感擬物 UI",
+      "en": "Tactile UI",
+      "aliases": [
+        "新擬物觸感",
+        "physicality UI",
+        "實體手感介面"
+      ],
+      "layer": "style",
+      "plain": "不追求老派寫實貼圖，而是保留現代極簡的乾淨版面，再精準借用真實物件的材質線索（紙紋、齒孔、金屬環、鋁箔皺褶）與物理手勢。",
+      "looks_like": "看起來很乾淨現代，但一摸上去就像真實的郵票、黑膠、收據、零食袋或微動開關。",
+      "cards": [
+        "2026-12-18-tony-motion-tactile-skeuomorphic-ui",
+        "2026-12-18-tony-motion-micro-cards-layout",
+        "spring-physics-micro-interactions-ui",
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "spring-physics",
+        "layered-3d-parallax",
+        "perforated-ticket-edge",
+        "segmented-sliding-pill"
+      ],
+      "usage": {
+        "search": [
+          "tactile UI design microinteractions",
+          "physicality in web interfaces Rauno Freiberg"
+        ],
+        "ask_ai": "請幫我把這個平面元件改成觸感擬物風格：保留留白與極簡層級，但加入紙張齒孔、微妙投影與帶阻尼的抽拉手感。",
+        "tools": "CSS Shadows & Masks、Motion、Three.js"
+      },
+      "status": "推測",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "device-orientation-event",
+      "zh": "裝置方向事件",
+      "en": "DeviceOrientationEvent",
+      "aliases": [
+        "陀螺儀事件",
+        "deviceorientation",
+        "傾斜感測"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器內建的硬體感測事件，能即時讀出手機前後傾角（beta）與左右傾角（gamma），不用開相機就能做傾斜互動。",
+      "looks_like": "把手機稍微往左或往前傾，畫面上的角色頭、卡片光澤或背景視差就跟著轉動。",
+      "cards": [
+        "pointer-proximity-attraction-ui",
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-responsive-dual-layout"
+      ],
+      "related": [
+        "device-orientation-permission",
+        "screen-orientation-api",
+        "sensor-dead-zone",
+        "baseline-calibration"
+      ],
+      "usage": {
+        "search": [
+          "DeviceOrientationEvent tutorial",
+          "mobile tilt parallax web"
+        ],
+        "ask_ai": "請幫我監聽 window 的 deviceorientation 事件，把 beta 和 gamma 轉成 -1 到 1 的平滑傾斜值，並加上基準歸零與死區。",
+        "tools": "原生 Web API（DeviceOrientationEvent）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "device-orientation-permission",
+      "zh": "iOS 體感權限請求",
+      "en": "DeviceOrientationEvent.requestPermission()",
+      "aliases": [
+        "iOS 陀螺儀授權",
+        "體感權限按鈕"
+      ],
+      "layer": "tech",
+      "plain": "iOS Safari 出於隱私限制，規定必須由使用者親手點擊按鈕呼叫 requestPermission() 並同意後，網頁才能讀取陀螺儀數值。",
+      "looks_like": "手機版角落出現一顆「開啟體感」膠囊按鈕，點一下跳出系統允許視窗，按允許後畫面就活起來。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-responsive-dual-layout"
+      ],
+      "related": [
+        "device-orientation-event",
+        "screen-orientation-api"
+      ],
+      "usage": {
+        "search": [
+          "DeviceOrientationEvent.requestPermission iOS Safari"
+        ],
+        "ask_ai": "請幫我寫一個跨 Android 與 iOS 的陀螺儀啟用按鈕：偵測 DeviceOrientationEvent.requestPermission 是否存在，iOS 點擊後請求權限，Android 直接監聽。",
+        "tools": "原生 Web API（iOS 13+ Safari）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "screen-orientation-api",
+      "zh": "螢幕方向介面",
+      "en": "Screen Orientation API",
+      "aliases": [
+        "screen.orientation.angle",
+        "橫直向偵測"
+      ],
+      "layer": "tech",
+      "plain": "讀取目前手機螢幕是直拿（0°）還是橫拿（90°、270°、180°）的介面，用來修正陀螺儀上下左右的軸向。",
+      "looks_like": "把手機轉成橫屏後，角色轉頭或視差方向不會上下左右顛倒，依然跟真實傾斜一致。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-responsive-dual-layout"
+      ],
+      "related": [
+        "device-orientation-event",
+        "baseline-calibration"
+      ],
+      "usage": {
+        "search": [
+          "screen.orientation.angle deviceorientation"
+        ],
+        "ask_ai": "請幫我在 deviceorientation 事件裡讀取 screen.orientation.angle，依 0/90/180/270 度交換並修正 beta 與 gamma 軸向。",
+        "tools": "原生 Web API（Screen Orientation API）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "intersection-observer",
+      "zh": "交叉觀察器",
+      "en": "IntersectionObserver",
+      "aliases": [
+        "可視區偵測",
+        "進入視窗監聽"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器原生用來偵測「某個元素有沒有進入螢幕可視範圍（或前後緩衝區）」的工具，比在 scroll 事件裡狂算位置省電得多。",
+      "looks_like": "元素滑進畫面時才開始播動畫、開啟 will-change，滑出畫面就自動停掉迴圈省效能。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "scroll-driven-section-transform-ui",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-scroll-letter-fall-ui",
+        "2026-12-24-impermanence-text-breakout-shatter-ui"
+      ],
+      "related": [
+        "scroll-linked-reveal",
+        "scroll-driven-perspective-tilt",
+        "motion-visibility-apis"
+      ],
+      "usage": {
+        "search": [
+          "IntersectionObserver rootMargin performance"
+        ],
+        "ask_ai": "請用 IntersectionObserver（rootMargin 設 100% 0px）只追蹤視窗附近的元素，進入時加 active class 並跑 rAF，離開時移出並復位。",
+        "tools": "原生 Web API（IntersectionObserver）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "web-animations-api",
+      "zh": "網頁動畫 API",
+      "en": "Web Animations API (WAAPI)",
+      "aliases": [
+        "element.animate()",
+        "WAAPI"
+      ],
+      "layer": "tech",
+      "plain": "讓 JavaScript 直接呼叫瀏覽器底層動畫引擎（element.animate），既有 CSS 動畫的硬體加速順暢度，又能隨時用程式控制時間與曲線。",
+      "looks_like": "進度百分比翻跳、數值切換或微互動回饋，反應極快且不需先在 CSS 寫死一大堆 keyframes。",
+      "cards": [
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "2026-12-20-oiloil-notebook-texture",
+        "2026-12-24-impermanence-text-breakout-shatter-ui"
+      ],
+      "related": [
+        "reel-counter-flip",
+        "view-transitions-api",
+        "motion-visibility-apis"
+      ],
+      "usage": {
+        "search": [
+          "Web Animations API element.animate tutorial"
+        ],
+        "ask_ai": "請用原生 element.animate() 幫這個數字元素加上 240ms、cubic-bezier(.19,1,.22,1) 的微幅彈跳切換動畫。",
+        "tools": "原生 Web API（Element.animate）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "view-transitions-api",
+      "zh": "視圖轉場 API",
+      "en": "View Transitions API",
+      "aliases": [
+        "document.startViewTransition",
+        "view-transition-name",
+        "@view-transition"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器原生的新舊畫面轉場引擎：SPA 用 document.startViewTransition() 截新舊快照，純 HTML 多頁可用 @view-transition { navigation: auto; }；兩端設相同 view-transition-name 就能用 ::view-transition-group/old/new 調整時間、曲線與混合模式。",
+      "looks_like": "點卡片進內頁時，封面直接放大飛到內頁位置，整頁其餘內容柔和淡入淡出，完全不用手寫座標算 FLIP。",
+      "cards": [
+        "2026-12-20-oiloil-article-transition-ui"
+      ],
+      "related": [
+        "shared-element-transition",
+        "web-animations-api",
+        "motion-visibility-apis"
+      ],
+      "usage": {
+        "search": [
+          "View Transitions API startViewTransition tutorial",
+          "CSS view-transition-name shared element"
+        ],
+        "ask_ai": "請用 document.startViewTransition 與 view-transition-name 實作列表卡封面平滑放大到內頁封面的轉場，並設 mix-blend-mode: normal 與 prefers-reduced-motion 降級。",
+        "tools": "原生 View Transitions API、next-view-transitions、Astro View Transitions"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "css-3d-transforms-perspective",
+      "zh": "CSS 3D 變形與透視",
+      "en": "CSS 3D Transforms & perspective()",
+      "aliases": [
+        "perspective(900px)",
+        "rotateX",
+        "transform-origin"
+      ],
+      "layer": "tech",
+      "plain": "透過 perspective() 給平面元素加上景深鏡頭距離，再用 rotateX/Y 與 transform-origin 決定旋轉的鉸鏈位置，純 CSS 就能做出立體翻折。",
+      "looks_like": "卡片或段落像真實紙頁一樣沿著上緣或下緣往前翻開、往後仰退，帶有近大遠小的透視感。",
+      "cards": [
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "scroll-driven-section-transform-ui"
+      ],
+      "related": [
+        "scroll-driven-perspective-tilt",
+        "reel-counter-flip",
+        "layered-3d-parallax"
+      ],
+      "usage": {
+        "search": [
+          "CSS perspective rotateX transform-origin 3D card"
+        ],
+        "ask_ai": "請用 CSS perspective(900px) 搭配 rotateX 與動態 transform-origin，幫這個區塊做出進場由上緣翻開、離場由下緣後仰的 3D 效果。",
+        "tools": "原生 CSS Transforms Level 2"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "lerp",
+      "zh": "線性插值",
+      "en": "Linear Interpolation (lerp)",
+      "aliases": [
+        "指數平滑追隨",
+        "阻尼插值",
+        "cur += (target - cur) * k"
+      ],
+      "layer": "principle",
+      "plain": "每一幀讓目前數值往目標值前進固定比例（例如 14%），目標突然跳動時畫面會柔和地追過去，越接近越慢。",
+      "looks_like": "瞳孔、游標或背景視差跟著滑鼠移動時不會生硬瞬移，而是帶著一點滑順的慣性尾巴。",
+      "cards": [
+        "pointer-proximity-attraction-ui",
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "scroll-driven-section-transform-ui"
+      ],
+      "related": [
+        "smooth-damp",
+        "spring-physics",
+        "pointer-follow",
+        "pupil-look-at"
+      ],
+      "usage": {
+        "search": [
+          "lerp smooth follow requestAnimationFrame JavaScript"
+        ],
+        "ask_ai": "請在 requestAnimationFrame 迴圈裡用 lerp（係數 0.14）讓瞳孔偏移量平滑追向滑鼠座標，誤差小於 0.03px 時自動停止迴圈。",
+        "tools": "純數學公式（3 行 JS）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "smooth-damp",
+      "zh": "臨界阻尼平滑",
+      "en": "SmoothDamp (Critically Damped Smoothing)",
+      "aliases": [
+        "Unity SmoothDamp",
+        "臨界阻尼追隨"
+      ],
+      "layer": "principle",
+      "plain": "源自遊戲引擎的平滑演算法，同時追蹤目前位置與速度，在指定 smoothTime（如 0.11 秒）內順暢追上目標且絕不過衝回彈，也不受螢幕更新率影響。",
+      "looks_like": "角色轉頭像有真實肌肉與重量一樣起步快、煞車穩，60Hz 與 120Hz 螢幕手感完全一致。",
+      "cards": [
+        "pointer-proximity-attraction-ui",
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "related": [
+        "lerp",
+        "spring-physics",
+        "angle-wrapping",
+        "sprite-atlas"
+      ],
+      "usage": {
+        "search": [
+          "Unity SmoothDamp JavaScript implementation",
+          "critically damped spring smoothing"
+        ],
+        "ask_ai": "請用 JavaScript 寫一個不依賴幀率的 SmoothDamp(current, target, velocity, smoothTime, maxSpeed, dt) 函式，用來平滑控制角色轉頭格號。",
+        "tools": "純數學演算法（Unity / Game Programming Gems 4）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "smoothstep",
+      "zh": "平滑階梯函數",
+      "en": "Smoothstep",
+      "aliases": [
+        "t*t*(3-2*t)",
+        "S 型平滑映射"
+      ],
+      "layer": "principle",
+      "plain": "把 0 到 1 的線性進度用 t*t*(3 - 2*t) 變成兩端斜率為 0 的 S 曲線，讓動畫進出邊界時不會有生硬的折角。",
+      "looks_like": "卡片開始傾斜和回到水平的那一瞬間非常柔順，感覺不到「突然啟動」或「突然煞車」。",
+      "cards": [
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "scroll-driven-section-transform-ui",
+        "2026-12-25-val-dorcia-field-notes-paint-texture",
+        "2026-12-25-val-dorcia-theme-wave-sound-ui"
+      ],
+      "related": [
+        "scroll-driven-perspective-tilt",
+        "scroll-linked-reveal",
+        "cubic-hermite-spline"
+      ],
+      "usage": {
+        "search": [
+          "smoothstep easing scroll animation JavaScript"
+        ],
+        "ask_ai": "請用 smoothstep(t) = t * t * (3 - 2 * t) 把區塊進出場的捲動進度映射到 3D 傾斜角度與透明度。",
+        "tools": "純數學公式（GLSL / JS 通用）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "angle-wrapping",
+      "zh": "最短角差折返",
+      "en": "Shortest-Arc Angle Wrapping",
+      "aliases": [
+        "環狀最短路徑",
+        "360 度折返差值"
+      ],
+      "layer": "principle",
+      "plain": "在 0°–360°（或 0–240 格）的環狀座標裡，永遠挑角度差在 ±180°（±120 格）內的最短方向旋轉，不走遠路。",
+      "looks_like": "滑鼠從角色正上方左邊劃到右邊時，頭會直接微微轉過去，不會傻傻地繞整整 350 度轉一圈。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "related": [
+        "smooth-damp",
+        "sprite-atlas"
+      ],
+      "usage": {
+        "search": [
+          "shortest angle difference wrap 360 JavaScript"
+        ],
+        "ask_ai": "請寫一個環狀 240 格的最短差值函式 shortDelta(cur, target)，把差值折返到 -120 到 +120 之間。",
+        "tools": "純數學公式（模運算）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "sensor-dead-zone",
+      "zh": "感測器死區",
+      "en": "Sensor Dead Zone",
+      "aliases": [
+        "陀螺儀死區",
+        "防微震閾值"
+      ],
+      "layer": "principle",
+      "plain": "把小於某個微小門檻（如 0.2°）的感測器雜訊一律當作 0，超過門檻後再從 0 重新線性映射到滿值。",
+      "looks_like": "手拿著手機不動時，畫面角色不會因為細微手抖或陀螺儀雜訊而一直微顫。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "related": [
+        "device-orientation-event",
+        "baseline-calibration"
+      ],
+      "usage": {
+        "search": [
+          "gyroscope dead zone clamping JavaScript"
+        ],
+        "ask_ai": "請幫我寫一個感測器死區函式：輸入角度絕對值小於 0.2 度輸出 0，超過後平滑映射到 -1 到 1（24 度飽和）。",
+        "tools": "純數學公式"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "baseline-calibration",
+      "zh": "基準姿態歸零",
+      "en": "Baseline Calibration",
+      "aliases": [
+        "初始角度歸零",
+        "中性姿態鎖定"
+      ],
+      "layer": "principle",
+      "plain": "開啟體感或切換橫直屏的第一刻，把使用者當下握持手機的角度記為「0 點」，之後只算相對變化量。",
+      "looks_like": "不管你是坐著、站著還是躺著滑手機，點開體感當下角色都先看正前方，微微歪手機才跟著轉。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui"
+      ],
+      "related": [
+        "device-orientation-event",
+        "screen-orientation-api",
+        "sensor-dead-zone"
+      ],
+      "usage": {
+        "search": [
+          "deviceorientation relative baseline calibration"
+        ],
+        "ask_ai": "請在首次收到 deviceorientation 事件或 screen.orientation.angle 改變時，把當下的 beta/gamma 存成基準點，後續改算相對差值。",
+        "tools": "原生 Web API ＋ 狀態快取"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "sprite-atlas",
+      "zh": "精靈圖集",
+      "en": "Sprite Atlas / Sprite Sheet",
+      "aliases": [
+        "雪碧圖序列",
+        "多角度圖表"
+      ],
+      "layer": "technique",
+      "plain": "把數十到數百張連續角度或影格排成一張大網格圖（如 16×15＝240 格 WebP），用 CSS background-position 瞬間切格，一次下載就能做到 3D 般的流暢轉動。",
+      "looks_like": "角色能 360° 絲滑轉頭看任何方向，但實際上完全沒跑 WebGL，記憶體與載入都極輕。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-doodle-mascot-illustration"
+      ],
+      "related": [
+        "angle-wrapping",
+        "smooth-damp",
+        "doodle-line-art-mascot"
+      ],
+      "usage": {
+        "search": [
+          "CSS sprite sheet 360 rotation background-position"
+        ],
+        "ask_ai": "請幫我把一張 16 欄 × 15 列的 WebP 精靈圖用 CSS background-size: 1600% 1500% 顯示，並寫函式依格號 0..239 切換 background-position。",
+        "tools": "WebP / PNG 拼圖腳本、CSS background-position"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "scroll-driven-perspective-tilt",
+      "zh": "捲動驅動透視翻頁",
+      "en": "Scroll-Driven Perspective Tilt",
+      "aliases": [
+        "捲動 3D 翻頁",
+        "卡片梯度變形"
+      ],
+      "layer": "technique",
+      "plain": "讓頁面上的每個區塊在進入視窗底部與離開視窗頂部時，依捲動位置做小角度 3D rotateX 傾斜與軸心切換，中間閱讀區則保持完全水平。",
+      "looks_like": "上下滑動頁面時，卡片像一本厚筆記本的書頁般立體浮現、平躺閱讀、再往後仰退離開。",
+      "cards": [
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "2026-12-20-oiloil-responsive-dual-layout",
+        "scroll-driven-section-transform-ui"
+      ],
+      "related": [
+        "css-3d-transforms-perspective",
+        "smoothstep",
+        "scroll-linked-reveal",
+        "intersection-observer"
+      ],
+      "usage": {
+        "search": [
+          "scroll driven 3D tilt perspective cards CSS JS"
+        ],
+        "ask_ai": "請用原生 scroll + rAF + IntersectionObserver 幫每個 .roll-band 區塊加上進出視窗時的 CSS perspective(900px) rotateX 翻頁感，中間 30%-70% 保持 0deg。",
+        "tools": "原生 CSS 3D Transforms ＋ rAF ＋ IntersectionObserver"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "pupil-look-at",
+      "zh": "瞳孔視線追蹤",
+      "en": "Pupil Look-At Tracking",
+      "aliases": [
+        "眼睛跟著滑鼠",
+        "微位移瞳孔"
+      ],
+      "layer": "technique",
+      "plain": "把靜態角色圖的眼白留空，在左右眼座標疊兩顆獨立圓點，用極小的位移範圍（如 ±3px）加上 lerp 追向滑鼠，低成本做出眼神交流。",
+      "looks_like": "人物身體不動，只有眼鏡裡的兩顆小黑眼珠靈活地盯著你的游標轉。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-doodle-mascot-illustration"
+      ],
+      "related": [
+        "lerp",
+        "blink-animation",
+        "pointer-follow",
+        "doodle-line-art-mascot"
+      ],
+      "usage": {
+        "search": [
+          "CSS eyes follow mouse cursor pupil tracking"
+        ],
+        "ask_ai": "請用 CSS 變數 --eye-x / --eye-y（限制在 ±3.2px / ±2.4px）與 lerp 0.14，讓疊在插畫眼鏡上的兩顆瞳孔平滑盯著滑鼠。",
+        "tools": "CSS Custom Properties ＋ pointermove ＋ rAF"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "blink-animation",
+      "zh": "自然眨眼動畫",
+      "en": "Natural Blink Animation",
+      "aliases": [
+        "週期眨眼",
+        "眼皮閉合動畫"
+      ],
+      "layer": "technique",
+      "plain": "每隔 4–6 秒在極短瞬間（約 3% 時間段）讓瞳孔隱藏、同時把一條細橫線（眼皮）水平展開再收起，替靜態插畫注入生命感。",
+      "looks_like": "盯著角色看幾秒，它會突然自然地眨一下眼睛，像活生生站在畫面上等你。",
+      "cards": [
+        "2026-12-20-oiloil-hero-gaze-ui",
+        "2026-12-20-oiloil-doodle-mascot-illustration"
+      ],
+      "related": [
+        "pupil-look-at",
+        "doodle-line-art-mascot"
+      ],
+      "usage": {
+        "search": [
+          "CSS keyframe natural eye blink animation"
+        ],
+        "ask_ai": "請寫一組 5.6 秒循環的 CSS keyframes，讓瞳孔在 45%–48% 瞬間隱藏並同時展開一條 1.5px 細線模擬自然眨眼。",
+        "tools": "純 CSS @keyframes"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "custom-cursor",
+      "zh": "自訂游標",
+      "en": "Custom Cursor",
+      "aliases": [
+        "多態游標",
+        "互動指標層"
+      ],
+      "layer": "technique",
+      "plain": "在桌面細指標環境下隱藏預設游標，用一層 fixed pointer-events: none 的自訂元素跟隨座標，並依懸停對象切換成箭頭、連結色圓圈或文字豎線。",
+      "looks_like": "滑鼠滑到連結上瞬間化開成一顆奶油黃半透明圓圈，滑到文字區縮成細豎線，整個網站像專屬介面。",
+      "cards": [
+        "2026-12-20-oiloil-responsive-dual-layout",
+        "2026-12-20-oiloil-notebook-texture",
+        "2026-12-25-val-dorcia-curved-step-cursor-ui",
+        "responsive-dual-interaction-layout"
+      ],
+      "related": [
+        "pointer-follow",
+        "pointer-fine-media-query",
+        "spotlight-hover"
+      ],
+      "usage": {
+        "search": [
+          "custom cursor state change link text CSS JS"
+        ],
+        "ask_ai": "請只在 (hover: hover) and (pointer: fine) 下啟用自訂游標，預設顯示黑箭頭 SVG，hover 連結變 24px 黃色半透明圓圈，hover 文字變細豎線。",
+        "tools": "原生 CSS ＋ pointermove"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "marker-highlight",
+      "zh": "螢光筆底線劃記",
+      "en": "Marker Highlight Reveal",
+      "aliases": [
+        "螢光筆動畫",
+        "畫重點底線"
+      ],
+      "layer": "technique",
+      "plain": "用與文字底部重疊的彩色色條（background-size 從 0% 展開到 100%，或偽元素 scaleX(0 → 1)），模擬用螢光筆由左到右劃過重點。",
+      "looks_like": "滑鼠移到連結或切換分頁時，一道奶油黃螢光筆跡順暢地從字底左邊刷到右邊。",
+      "cards": [
+        "2026-12-20-oiloil-grid-yellow-color",
+        "2026-12-20-oiloil-system-type-typography",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "graph-paper-notebook-style",
+        "outlined-stroke-text"
+      ],
+      "usage": {
+        "search": [
+          "CSS highlighter marker hover effect linear-gradient"
+        ],
+        "ask_ai": "請用 CSS linear-gradient 搭配 background-size 從 0 42% 過渡到 100% 42%（cubic-bezier(.19,1,.22,1)），做一個懸停時左到右劃開的黃色螢光筆效果。",
+        "tools": "純 CSS（linear-gradient / ::after scaleX）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "outlined-stroke-text",
+      "zh": "描邊空心大字",
+      "en": "Outlined Stroke Text",
+      "aliases": [
+        "空心水印編號",
+        "-webkit-text-stroke"
+      ],
+      "layer": "technique",
+      "plain": "把文字填色設為透明（color: transparent）只留 1px 低透明細描邊（-webkit-text-stroke），放大墊在章節角落或背景當結構水印。",
+      "looks_like": "純白卡片角落隱約浮現超大的空心「01」「02」編號，完全不用圖檔就撐出設計層次。",
+      "cards": [
+        "2026-12-20-oiloil-system-type-typography",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "graph-paper-notebook-style",
+        "marker-highlight"
+      ],
+      "usage": {
+        "search": [
+          "CSS webkit-text-stroke hollow outline number watermark"
+        ],
+        "ask_ai": "請用 color: transparent 與 -webkit-text-stroke: 1px rgba(0,0,0,0.14) 做一個可自動遞增的卡片角落空心編號水印。",
+        "tools": "純 CSS（-webkit-text-stroke ＋ CSS counters）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "grid-paper-background",
+      "zh": "方格紙背景",
+      "en": "Grid Paper Background",
+      "aliases": [
+        "格子紙底紋",
+        "CSS 32px 網格"
+      ],
+      "layer": "technique",
+      "plain": "用兩條互成 90° 的 1px 極淡線性漸層（約 3% 黑色）搭配 background-size: 32px 32px，零圖檔拼出全頁固定不跳格的方格筆記紙。",
+      "looks_like": "整頁白底像一本細緻的方格筆記本，留白再多也不會顯得空洞單調。",
+      "cards": [
+        "2026-12-20-oiloil-grid-yellow-color",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "graph-paper-notebook-style",
+        "hairline-grid"
+      ],
+      "usage": {
+        "search": [
+          "CSS graph paper grid background linear-gradient"
+        ],
+        "ask_ai": "請用兩條 1px rgba(0,0,0,0.03) 的 CSS linear-gradient 鋪一個固定在背景的 32px 方格紙底紋。",
+        "tools": "純 CSS（repeating / background-size linear-gradient）"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "reel-counter-flip",
+      "zh": "滾輪數字翻轉進場",
+      "en": "Reel Counter Flip",
+      "aliases": [
+        "機械數字翻牌",
+        "3D 數字滾入"
+      ],
+      "layer": "technique",
+      "plain": "把數字拆成一位一格放進 overflow: hidden 容器，進場時從下方 translateY(115%) 帶 rotateX(-42deg) 錯開翻上來，像復古機械計數器。",
+      "looks_like": "滑到章節時大號數字不是呆呆淡入，而是「刷、刷」兩位錯開從底下翻立起來。",
+      "cards": [
+        "2026-12-20-oiloil-scroll-tilt-ui",
+        "2026-12-20-oiloil-system-type-typography",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "css-3d-transforms-perspective",
+        "web-animations-api"
+      ],
+      "usage": {
+        "search": [
+          "CSS 3D flip counter number reveal animation"
+        ],
+        "ask_ai": "請幫我把兩位數章節編號拆成獨立 digit span，進入視窗時用 perspective(700px) 從 translateY(115%) rotateX(-42deg) 錯開 0.1s 翻正。",
+        "tools": "純 CSS Transforms ＋ IntersectionObserver"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "spotlight-hover",
+      "zh": "游標聚光燈懸停",
+      "en": "Cursor Spotlight Hover",
+      "aliases": [
+        "卡片跟隨光暈",
+        "radial-gradient spotlight"
+      ],
+      "layer": "technique",
+      "plain": "把滑鼠在卡片內的相對座標寫入 CSS 變數 --spot-x / --spot-y，驅動一層半透明 radial-gradient 柔光跟著游標在卡片表面移動。",
+      "looks_like": "滑鼠滑過卡片時，指尖下方像打著一盞柔和的暖黃小手電筒照亮卡片局部。",
+      "cards": [
+        "2026-12-20-oiloil-responsive-dual-layout",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "pointer-follow",
+        "pointer-fine-media-query",
+        "custom-cursor"
+      ],
+      "usage": {
+        "search": [
+          "CSS radial-gradient cursor spotlight hover card"
+        ],
+        "ask_ai": "請幫我做一個只在桌面細指標啟用的卡片聚光燈效果：滑鼠移動時更新 --spot-x / --spot-y，繪製 170px 柔黃色 radial-gradient。",
+        "tools": "CSS Custom Properties ＋ radial-gradient ＋ pointermove"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "shared-element-transition",
+      "zh": "共享元素轉場",
+      "en": "Shared Element Transition",
+      "aliases": [
+        "Hero 轉場",
+        "跨頁元素連續過渡"
+      ],
+      "layer": "technique",
+      "plain": "在兩個不同頁面（如文章列表與內頁）之間，讓代表同一件事物的封面圖或物件直接從舊位置平滑變形移動到新位置，建立空間連續感。",
+      "looks_like": "點文章卡片時，縮圖就像活的一樣直接放大滑進內頁主圖區，按返回又乖乖縮回列表原位。",
+      "cards": [
+        "2026-12-20-oiloil-article-transition-ui"
+      ],
+      "related": [
+        "view-transitions-api",
+        "motion-visibility-apis"
+      ],
+      "usage": {
+        "search": [
+          "shared element transition web View Transitions API",
+          "card to detail hero transition"
+        ],
+        "ask_ai": "請幫我用 View Transitions API 做列表縮圖到詳情頁主圖的共享元素轉場，點擊時動態掛上單一 view-transition-name，返回時復原到原本卡片。",
+        "tools": "View Transitions API（原生）／ Motion layoutId ／ FLIP"
+      },
+      "status": "確認",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "doodle-line-art-mascot",
+      "zh": "手繪極簡線稿吉祥物風",
+      "en": "Doodle Line-Art Mascot Style",
+      "aliases": [
+        "手繪細線吉祥物",
+        "筆記本塗鴉角色風"
+      ],
+      "layer": "style",
+      "plain": "用均勻炭黑手繪單線勾勒瘦長幽默的角色與軟萌動物配角，九成留白、只把單一暖色點綴在視覺焦點上，輕鬆又極具個人辨識度。",
+      "looks_like": "像設計師在方格筆記本頁邊隨手畫的可愛自畫像和小狗，乾淨、幽默又不搶正文的風采。",
+      "cards": [
+        "2026-12-20-oiloil-doodle-mascot-illustration"
+      ],
+      "related": [
+        "graph-paper-notebook-style",
+        "sprite-atlas",
+        "pupil-look-at",
+        "blink-animation"
+      ],
+      "usage": {
+        "search": [
+          "minimalist line art doodle mascot website",
+          "editorial ink doodle illustration style"
+        ],
+        "ask_ai": "請幫我設計一組純白底、均勻炭黑細線稿、只用單一奶油黃點綴的極簡手繪角色插畫，並把眼珠與配角分層以利網頁互動。",
+        "tools": "手繪電繪板、SVG / PNG 分層、萬花筒生圖"
+      },
+      "status": "推測",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "graph-paper-notebook-style",
+      "zh": "方格筆記本極簡風",
+      "en": "Graph-Paper Notebook Minimalism",
+      "aliases": [
+        "文具筆記本網頁風",
+        "格子紙螢光筆極簡"
+      ],
+      "layer": "style",
+      "plain": "結合純白細方格底紋、零外掛系統大標、等寬小標籤、空心描邊水印與唯一一支奶油螢光筆強調色，做出像實體設計筆記本般清爽耐看的網頁風格。",
+      "looks_like": "整頁乾乾淨淨、大量留白，卻靠細格子、黃色螢光劃記和手繪角色撐出滿滿個人味道。",
+      "cards": [
+        "2026-12-20-oiloil-grid-yellow-color",
+        "2026-12-20-oiloil-system-type-typography",
+        "2026-12-20-oiloil-notebook-texture"
+      ],
+      "related": [
+        "grid-paper-background",
+        "marker-highlight",
+        "outlined-stroke-text",
+        "doodle-line-art-mascot",
+        "editorial-tech-blueprint"
+      ],
+      "usage": {
+        "search": [
+          "graph paper notebook portfolio web design",
+          "minimalist stationery aesthetic website"
+        ],
+        "ask_ai": "請用純白底、32px 極淡方格線、墨黑系統大標、等寬標籤與單一奶油黃螢光筆強調色，設計一個方格筆記本極簡風個人首頁。",
+        "tools": "純 CSS（系統字體＋漸層網格＋單一強調變數）"
+      },
+      "status": "推測",
+      "added": "2026-12-20"
+    },
+    {
+      "id": "gl-points",
+      "zh": "WebGL 點精靈",
+      "en": "WebGL point sprites (gl.POINTS)",
+      "aliases": [
+        "gl.POINTS",
+        "點精靈",
+        "point sprites"
+      ],
+      "layer": "tech",
+      "plain": "用 WebGL 一次畫出大量帶大小的點，每個點在片段著色器裡各自上色。",
+      "looks_like": "第 19 張的球群：桌機 46,000 顆、手機 26,000 顆小球從左往右流過，中段清晰、兩端失焦。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture"
+      ],
+      "related": [
+        "webgl",
+        "fragment-shader",
+        "depth-of-field"
+      ],
+      "usage": {
+        "search": [
+          "WebGL gl.POINTS particle system",
+          "point sprite shader"
+        ],
+        "ask_ai": "請用原生 WebGL 的 gl.POINTS 畫數萬顆小球，並依深度做景深模糊。",
+        "tools": "原生 WebGL（drawArrays(gl.POINTS)）"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "mutation-observer",
+      "zh": "變動觀察器",
+      "en": "MutationObserver",
+      "aliases": [
+        "DOM 變動監聽",
+        "屬性變化監聽"
+      ],
+      "layer": "tech",
+      "plain": "監看 DOM 的屬性或內容變化，一有變動就執行指定程式。",
+      "looks_like": "圖卡進入視窗被加上 is-active 類別時，對應的動畫或影片就開始播放，離開時暫停。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-24-impermanence-interactive-explainer-ui"
+      ],
+      "related": [
+        "intersection-observer"
+      ],
+      "usage": {
+        "search": [
+          "MutationObserver attributeFilter class MDN"
+        ],
+        "ask_ai": "請用 MutationObserver 監看圖卡的 is-active 類別，加上時啟動動畫、移除時停止。",
+        "tools": "原生 MutationObserver"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "polygon-clipping",
+      "zh": "多邊形切割／半平面裁切",
+      "en": "Polygon clipping / half-plane clipping",
+      "aliases": [
+        "半平面裁切",
+        "Sutherland–Hodgman",
+        "多邊形分割"
+      ],
+      "layer": "principle",
+      "plain": "用一條直線把多邊形切成兩半，重複幾刀就能把一個形狀分成多片不規則碎片。",
+      "looks_like": "首屏字母被球打中時，沿撞擊點附近的 4 條隨機切線裂成多片多邊形碎片往下掉。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui"
+      ],
+      "related": [
+        "text-shatter",
+        "offscreen-canvas"
+      ],
+      "usage": {
+        "search": [
+          "polygon clipping half plane split javascript",
+          "shatter effect polygon fragments"
+        ],
+        "ask_ai": "請把字母畫到離屏 canvas，用 4 條通過撞擊點附近的隨機直線做半平面裁切，切成多邊形碎片並各自裁切成小圖。",
+        "tools": "原生 JS 幾何運算＋Canvas 2D clip()"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "bullet-time",
+      "zh": "子彈時間／時間縮放",
+      "en": "Bullet time / time scaling",
+      "aliases": [
+        "慢動作",
+        "time scale",
+        "slow motion"
+      ],
+      "layer": "principle",
+      "plain": "把每一幀推進的時間乘上一個倍率，倍率變小畫面就變慢，倍率回到 1 就恢復正常速度。",
+      "looks_like": "第 00 張圖：球撞上文字的瞬間時間流速在 0.06 秒內降到 3.5%，碎片與火花慢慢飛散，之後再用 1.5 秒回到正常速度。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui"
+      ],
+      "related": [
+        "gravity-drag-integration"
+      ],
+      "usage": {
+        "search": [
+          "bullet time effect time scale animation",
+          "slow motion game loop time scale"
+        ],
+        "ask_ai": "請在撞擊瞬間把動畫的時間步長倍率從 1 降到 0.035，維持約 2.7 秒後用三次方曲線回到 1。",
+        "tools": "原生 JS（dt 乘上 timeScale）"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "gravity-drag-integration",
+      "zh": "重力與阻力積分",
+      "en": "Gravity and drag integration",
+      "aliases": [
+        "重力加速度",
+        "阻力衰減",
+        "Euler integration"
+      ],
+      "layer": "principle",
+      "plain": "每一幀讓速度加上重力，再乘上一個小於 1 的阻力係數，位置再加上速度，物體就會自然掉落並慢慢減速。",
+      "looks_like": "碎片被炸開後先往外飛，接著往下墜、橫向速度逐漸減弱，最後淡出。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-24-impermanence-scroll-letter-fall-ui"
+      ],
+      "related": [
+        "bullet-time",
+        "scroll-falling-letters"
+      ],
+      "usage": {
+        "search": [
+          "gravity drag integration particle javascript",
+          "exponential damping velocity"
+        ],
+        "ask_ai": "請讓碎片每幀 vy += gravity * dt、vx *= exp(-drag * dt)，再更新位置。",
+        "tools": "原生 JS"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "golden-angle-sampling",
+      "zh": "黃金角取樣",
+      "en": "Golden-angle sampling",
+      "aliases": [
+        "黃金角",
+        "vogel disk",
+        "2.399963"
+      ],
+      "layer": "principle",
+      "plain": "每次把取樣角度加上約 137.5°（2.399963 弧度），取樣點就會均勻散開、不重疊也不成排。",
+      "looks_like": "文字化煙時，每個像素從周圍 12 個以黃金角排開的位置取樣平均，煙的邊緣變得柔和擴散。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture"
+      ],
+      "related": [
+        "text-to-smoke",
+        "fragment-shader"
+      ],
+      "usage": {
+        "search": [
+          "golden angle sampling disk blur shader",
+          "vogel disk sampling"
+        ],
+        "ask_ai": "請在片段著色器裡用黃金角 2.399963 排 12 個取樣點，對文字貼圖做擴散模糊。",
+        "tools": "GLSL"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "exponential-falloff-glow",
+      "zh": "指數衰減光暈",
+      "en": "Exponential falloff glow",
+      "aliases": [
+        "exp falloff",
+        "光暈衰減",
+        "glow falloff"
+      ],
+      "layer": "principle",
+      "plain": "亮度隨距離以指數方式下降，靠近光源很亮，離開後迅速變暗，形成柔和的光暈。",
+      "looks_like": "首屏底部一道藍色地平線：線本身最亮，往上疊出近處光暈與遠處霧，越遠越暗。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "handwritten-fragment-shader-texture"
+      ],
+      "related": [
+        "fragment-shader",
+        "vignette"
+      ],
+      "usage": {
+        "search": [
+          "exponential falloff glow shader",
+          "exp(-d * k) glow line"
+        ],
+        "ask_ai": "請在片段著色器裡用 exp(-distance * k) 疊出亮線、近處光暈與遠處霧三層。",
+        "tools": "GLSL"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "text-shatter",
+      "zh": "文字碎裂",
+      "en": "Text shatter",
+      "aliases": [
+        "文字爆裂",
+        "letter shatter",
+        "文字破碎"
+      ],
+      "layer": "technique",
+      "plain": "把文字當成可以破碎的物件，被撞擊時裂成碎片或整字飛散，再淡出或復原。",
+      "looks_like": "首屏標題字母被球打中後裂成碎片掉落；第 00 張圖的灰色字母在慢動作中整字被炸開。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui"
+      ],
+      "related": [
+        "polygon-clipping",
+        "particle-burst",
+        "bullet-time"
+      ],
+      "usage": {
+        "search": [
+          "text shatter effect canvas",
+          "letter break apart animation"
+        ],
+        "ask_ai": "請用 Canvas 2D 做文字被撞擊後碎裂飛散的效果，碎片有重力、自轉與淡出，之後文字復原。",
+        "tools": "Canvas 2D"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "text-to-smoke",
+      "zh": "文字化煙",
+      "en": "Text-to-smoke dissolve",
+      "aliases": [
+        "文字化煙",
+        "smoke dissolve",
+        "文字消散"
+      ],
+      "layer": "technique",
+      "plain": "把文字畫成貼圖，再用雜訊扭曲取樣位置，讓文字像煙一樣上升、飄散、變淡。",
+      "looks_like": "引言「The words are temporary.」隨捲動從左邊開始化成淡藍灰色的煙，往回捲又聚回文字。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "scroll-driven-section-transform-ui",
+        "handwritten-fragment-shader-texture"
+      ],
+      "related": [
+        "fragment-shader",
+        "golden-angle-sampling",
+        "scroll-linked-reveal"
+      ],
+      "usage": {
+        "search": [
+          "text dissolve into smoke shader",
+          "scroll text smoke effect webgl"
+        ],
+        "ask_ai": "請把文字畫到 canvas 當貼圖，用片段著色器依捲動進度讓文字以雜訊扭曲化成煙，並支援往回捲倒帶。",
+        "tools": "Canvas 2D＋原生 WebGL"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "scroll-falling-letters",
+      "zh": "捲動逐字掉落",
+      "en": "Scroll-driven falling letters",
+      "aliases": [
+        "逐字掉落",
+        "falling text",
+        "scroll letter drop"
+      ],
+      "layer": "technique",
+      "plain": "把文字拆成一個個字母，依捲動進度讓部分字母加速掉落、旋轉並淡出。",
+      "looks_like": "大字引言隨捲動掉字，掉完後剩下的字剛好拼成 “what matters is what we feel.”。",
+      "cards": [
+        "2026-12-24-impermanence-scroll-letter-fall-ui",
+        "scroll-driven-section-transform-ui"
+      ],
+      "related": [
+        "scroll-linked-reveal",
+        "kinetic-typography",
+        "gravity-drag-integration"
+      ],
+      "usage": {
+        "search": [
+          "scroll driven falling letters animation",
+          "text fall apart on scroll"
+        ],
+        "ask_ai": "請把引言拆成逐字 span，依捲動進度讓指定字母以進度平方的距離掉落，加上隨機橫飄與旋轉，往回捲時復原。",
+        "tools": "原生 DOM＋CSS transform"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "kinetic-typography",
+      "zh": "動能文字",
+      "en": "Kinetic typography",
+      "aliases": [
+        "動態文字",
+        "動態排版",
+        "moving type"
+      ],
+      "layer": "technique",
+      "plain": "讓文字本身移動、變形或消散，用動作傳達語氣，而不只是靜態排列。",
+      "looks_like": "引言逐字掉落、文字化煙、標題被打成碎片，都是文字自己在動。",
+      "cards": [
+        "2026-12-24-impermanence-scroll-letter-fall-ui",
+        "2026-12-24-impermanence-shader-smoke-glow-texture",
+        "2026-12-24-impermanence-text-breakout-shatter-ui"
+      ],
+      "related": [
+        "scroll-falling-letters",
+        "text-to-smoke",
+        "text-shatter"
+      ],
+      "usage": {
+        "search": [
+          "kinetic typography web animation",
+          "kinetic type scroll"
+        ],
+        "ask_ai": "請為這句引言設計一個隨捲動變化的動能文字效果，保留部分文字可讀。",
+        "tools": "CSS／DOM、Canvas、WebGL 皆可"
+      },
+      "status": "推測",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "additive-blending",
+      "zh": "加法混色光暈",
+      "en": "Additive blending",
+      "aliases": [
+        "lighter",
+        "additive blend",
+        "加色混合"
+      ],
+      "layer": "technique",
+      "plain": "把顏色疊加而不是覆蓋，重疊的地方會變亮，適合做發光的火花與光暈。",
+      "looks_like": "擊碎瞬間噴出的藍色火花與球周圍的柔光，重疊處更亮，像在發光。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "particle-burst"
+      ],
+      "usage": {
+        "search": [
+          "canvas globalCompositeOperation lighter glow",
+          "additive blending particles"
+        ],
+        "ask_ai": "請在 Canvas 2D 用 globalCompositeOperation = \"lighter\" 畫出發光火花。",
+        "tools": "Canvas 2D／WebGL 混合模式"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "motion-blur",
+      "zh": "運動模糊",
+      "en": "Motion blur",
+      "aliases": [
+        "動態模糊",
+        "velocity blur"
+      ],
+      "layer": "technique",
+      "plain": "物體移動越快，就越模糊，或在移動方向拉出殘影，讓速度感更明顯。",
+      "looks_like": "第 00 張慢動作圖裡，被炸飛的字母依速度混入預先做好的模糊光暈版本。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "motion-trail"
+      ],
+      "usage": {
+        "search": [
+          "canvas motion blur velocity",
+          "sprite velocity blur"
+        ],
+        "ask_ai": "請為每個字母準備一張模糊光暈版本，依速度比例混入原圖，做出運動模糊。",
+        "tools": "Canvas 2D"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "motion-trail",
+      "zh": "速度拖尾",
+      "en": "Motion trail",
+      "aliases": [
+        "拖尾",
+        "trail",
+        "彗尾"
+      ],
+      "layer": "technique",
+      "plain": "記錄物體最近幾個位置，畫出由實到淡的尾巴，顯示移動路徑與方向。",
+      "looks_like": "首屏的球後面拖著一條白色漸淡的尾巴。",
+      "cards": [
+        "2026-12-24-impermanence-text-breakout-shatter-ui",
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "motion-blur"
+      ],
+      "usage": {
+        "search": [
+          "motion trail effect canvas",
+          "ball trail fade"
+        ],
+        "ask_ai": "請保留球最近 14 個位置，畫出由白色 26% 漸淡到透明、逐漸變細的拖尾。",
+        "tools": "Canvas 2D／SVG"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "depth-of-field",
+      "zh": "景深模糊",
+      "en": "Depth of field",
+      "aliases": [
+        "景深",
+        "bokeh",
+        "失焦"
+      ],
+      "layer": "technique",
+      "plain": "只有焦點附近清楚，前後的物體變模糊，營造鏡頭對焦的空間感。",
+      "looks_like": "第 19 張球群：中段清晰並被藍光照亮，兩端鬆散失焦。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture"
+      ],
+      "related": [
+        "gl-points"
+      ],
+      "usage": {
+        "search": [
+          "depth of field particles shader",
+          "bokeh point sprites"
+        ],
+        "ask_ai": "請讓粒子依深度改變大小與邊緣柔和度，焦點處清楚，遠處失焦。",
+        "tools": "WebGL"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "ray-traced-glass-dispersion",
+      "zh": "光線追蹤玻璃與色散",
+      "en": "Ray-traced glass & chromatic dispersion",
+      "aliases": [
+        "光線追蹤",
+        "色散",
+        "chromatic dispersion",
+        "光線追蹤玻璃折射"
+      ],
+      "layer": "technique",
+      "plain": "在著色器裡模擬光線穿過玻璃的折射與內部反射；紅、綠、藍光折射率略有不同，邊緣就會出現彩色邊。",
+      "looks_like": "第 15 張的 S/A/B/C 玻璃寶石，邊緣有細微彩邊，內部能看到反射與金屬字母。",
+      "cards": [
+        "2026-12-24-impermanence-shader-smoke-glow-texture"
+      ],
+      "related": [
+        "fragment-shader",
+        "optical-refraction"
+      ],
+      "usage": {
+        "search": [
+          "ray traced glass shader dispersion",
+          "chromatic dispersion refraction shader"
+        ],
+        "ask_ai": "請在片段著色器裡對多面體做光線追蹤，讓紅藍折射率略有差異，產生邊緣色散。",
+        "tools": "GLSL"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "code-comment-annotation",
+      "zh": "程式碼註解式圖註",
+      "en": "Code-comment annotation",
+      "aliases": [
+        "程式碼註解",
+        "公式圖註",
+        "engine.ts 註解"
+      ],
+      "layer": "technique",
+      "plain": "在圖解旁邊用等寬字寫出像程式碼註解的檔名、公式與即時數值，讓說明看起來像實作本身。",
+      "looks_like": "解說圖右側的 engine.ts · the ball leaves the paddle、offset = (ball.x − paddle.x) / half，下面跟著即時數值。",
+      "cards": [
+        "2026-12-24-impermanence-interactive-explainer-ui",
+        "2026-12-24-impermanence-serif-sans-mono-typography"
+      ],
+      "related": [
+        "monospace-bracket-label",
+        "tabular-nums",
+        "interactive-explainer"
+      ],
+      "usage": {
+        "search": [
+          "code annotation diagram design",
+          "monospace formula annotation figure"
+        ],
+        "ask_ai": "請在解說圖旁用等寬字寫出程式碼註解式的公式與即時數值，數值隨互動更新。",
+        "tools": "SVG text＋等寬字"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "interactive-explainer",
+      "zh": "互動解說圖",
+      "en": "Interactive explainer diagram",
+      "aliases": [
+        "可操作圖解",
+        "互動圖表",
+        "explorable explanation"
+      ],
+      "layer": "technique",
+      "plain": "讀者可以直接操作的說明圖，操作時示意與數值同步變化；沒人操作時自動示範。",
+      "looks_like": "控球角度圖：游標左右移動，出射角與右側 offset、angle 數值即時改變；閒置時自動來回擺動。",
+      "cards": [
+        "2026-12-24-impermanence-interactive-explainer-ui"
+      ],
+      "related": [
+        "code-comment-annotation",
+        "pointer-follow"
+      ],
+      "usage": {
+        "search": [
+          "explorable explanations interactive diagram",
+          "interactive explainer svg"
+        ],
+        "ask_ai": "請做一張可操作的機制解說圖：游標控制示意，右側公式與數值同步更新，閒置時用正弦波自動示範。",
+        "tools": "SVG＋原生 JS"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "named-grid-lines",
+      "zh": "CSS Grid 具名線",
+      "en": "CSS Grid named lines",
+      "aliases": [
+        "具名格線",
+        "grid-column 名稱",
+        "named grid areas lines"
+      ],
+      "layer": "tech",
+      "plain": "替格線命名後，元素可以用名稱指定要跨哪些欄，方便同一頁做出不同寬度的內容。",
+      "looks_like": "正文放在 670px 的 text 欄，引言放在較寬的 wide 欄，插圖放到 full 全寬。",
+      "cards": [
+        "2026-12-24-impermanence-essay-figure-rhythm-layout"
+      ],
+      "related": [
+        "container-query-units"
+      ],
+      "usage": {
+        "search": [
+          "CSS grid named lines full width content",
+          "named grid lines article layout"
+        ],
+        "ask_ai": "請用 CSS Grid 具名線做出 text、wide、full 三種寬度，正文放 text、引言放 wide、插圖放 full。",
+        "tools": "純 CSS Grid"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "tabular-nums",
+      "zh": "等寬數字",
+      "en": "Tabular numbers (tabular-nums)",
+      "aliases": [
+        "tabular-nums",
+        "等寬數字",
+        "固定寬數字"
+      ],
+      "layer": "technique",
+      "plain": "讓每個數字佔一樣的寬度，數值變動時不會左右跳動。",
+      "looks_like": "解說圖右側即時更新的 offset、angle 數值，變動時位置保持穩定。",
+      "cards": [
+        "2026-12-24-impermanence-interactive-explainer-ui",
+        "2026-12-24-impermanence-serif-sans-mono-typography",
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "code-comment-annotation"
+      ],
+      "usage": {
+        "search": [
+          "font-variant-numeric tabular-nums",
+          "tabular numbers css"
+        ],
+        "ask_ai": "請對數值加上 font-variant-numeric: tabular-nums，避免即時更新時跳動。",
+        "tools": "純 CSS"
+      },
+      "status": "確認",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "dark-editorial",
+      "zh": "深色編輯風",
+      "en": "Dark editorial",
+      "aliases": [
+        "深色長文",
+        "dark editorial design"
+      ],
+      "layer": "style",
+      "plain": "深色背景上的長文排版，用襯線標題、灰階文字層級與大留白營造雜誌感。",
+      "looks_like": "純黑底、暖灰正文、襯線大標與引言，彩色只出現在圖表的語意標記。",
+      "cards": [
+        "2026-12-24-impermanence-dark-editorial-color",
+        "2026-12-24-impermanence-essay-figure-rhythm-layout"
+      ],
+      "related": [
+        "editorial-serif-sans-mono",
+        "interactive-essay"
+      ],
+      "usage": {
+        "search": [
+          "dark editorial website design",
+          "dark mode long-form article typography"
+        ],
+        "ask_ai": "請做一個深色編輯風長文頁：純黑底、襯線標題、暖灰階正文、少量語意強調色。",
+        "tools": "CSS"
+      },
+      "status": "推測",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "interactive-essay",
+      "zh": "互動長文／滾動敘事",
+      "en": "Interactive essay / scrollytelling",
+      "aliases": [
+        "滾動敘事",
+        "scrollytelling",
+        "互動文章"
+      ],
+      "layer": "style",
+      "plain": "在長篇文章裡穿插隨捲動或操作變化的圖表與動效，讓閱讀本身變成一種體驗。",
+      "looks_like": "文章裡 20 組即時繪製或可操作的插圖，加上隨捲動化煙、掉落的引言。",
+      "cards": [
+        "2026-12-24-impermanence-essay-figure-rhythm-layout",
+        "2026-12-24-impermanence-scroll-letter-fall-ui"
+      ],
+      "related": [
+        "scroll-linked-reveal",
+        "dark-editorial"
+      ],
+      "usage": {
+        "search": [
+          "scrollytelling interactive essay",
+          "interactive article design examples"
+        ],
+        "ask_ai": "請規劃一篇互動長文，在段落之間穿插隨捲動變化的插圖與文字動效。",
+        "tools": "原生 JS／Canvas／SVG"
+      },
+      "status": "推測",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "editorial-serif-sans-mono",
+      "zh": "襯線標題＋無襯線正文＋等寬註記",
+      "en": "Serif headings + sans body + mono annotations",
+      "aliases": [
+        "三字體分工",
+        "editorial type pairing"
+      ],
+      "layer": "style",
+      "plain": "三套字體分工：襯線寫標題與引言，無襯線寫內文，等寬寫編號與註記，呈現編輯排版感。",
+      "looks_like": "Attio 的襯線大標配 [THE STORY] 等寬眉標，Impermanence 的襯線大標、無襯線正文與等寬關卡標記。",
+      "cards": [
+        "2026-12-24-impermanence-serif-sans-mono-typography",
+        "2026-12-17-attio-architecture-typography",
+        "editorial-serif-sans-mono-typography"
+      ],
+      "related": [
+        "monospace-bracket-label",
+        "editorial-tech-blueprint"
+      ],
+      "usage": {
+        "search": [
+          "serif heading sans body monospace label pairing",
+          "editorial typography three font system"
+        ],
+        "ask_ai": "請用襯線標題、無襯線正文、等寬註記三套字體做編輯風排版，標題字重 400。",
+        "tools": "CSS font-family"
+      },
+      "status": "推測",
+      "added": "2026-12-24"
+    },
+    {
+      "id": "gsap",
+      "zh": "GSAP",
+      "en": "GSAP (GreenSock Animation Platform)",
+      "aliases": [
+        "GreenSock",
+        "GSAP 動畫庫"
+      ],
+      "layer": "tech",
+      "plain": "一套網頁動畫函式庫，用時間軸安排多段動畫，並提供自訂緩動曲線。",
+      "looks_like": "val-dorcia 換張用 GSAP 的 CustomEase 自訂曲線 step-blend（0.2,0.1,0.25,1），時間 0.85 秒。",
+      "cards": [
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "fragment-shader"
+      ],
+      "usage": {
+        "search": [
+          "gsap timeline",
+          "gsap CustomEase"
+        ],
+        "ask_ai": "請用 GSAP 時間軸做換張動畫，緩動用 CustomEase 自訂曲線。",
+        "tools": "GSAP、@gsap/react"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "web-audio-api",
+      "zh": "網頁音訊 API",
+      "en": "Web Audio API",
+      "aliases": [
+        "AudioContext",
+        "Web Audio"
+      ],
+      "layer": "tech",
+      "plain": "瀏覽器內建的音效介面，可以載入、解碼並精準播放聲音，也能控制音量與時機。",
+      "looks_like": "val-dorcia 用 AudioContext 解碼並播放 16 個短音效，預設靜音，可由按鈕或 m 鍵打開。",
+      "cards": [
+        "2026-12-25-val-dorcia-theme-wave-sound-ui",
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "long-press"
+      ],
+      "usage": {
+        "search": [
+          "web audio api sound effects",
+          "AudioContext decodeAudioData ui sounds"
+        ],
+        "ask_ai": "請用 Web Audio API 為按鈕、換頁、主題切換各配一個短音效，預設靜音並提供開關。",
+        "tools": "Web Audio API、Howler.js"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "web-worker",
+      "zh": "Web Worker",
+      "en": "Web Worker",
+      "aliases": [
+        "背景執行緒",
+        "worker"
+      ],
+      "layer": "tech",
+      "plain": "在背景執行緒跑較重的運算，避免卡住畫面。",
+      "looks_like": "val-dorcia 用 fields.worker 在背景計算文字的距離場。",
+      "cards": [
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "distance-field",
+        "distance-transform"
+      ],
+      "usage": {
+        "search": [
+          "web worker off main thread",
+          "web worker image processing"
+        ],
+        "ask_ai": "請把距離場計算放到 Web Worker，完成後再把結果傳回主執行緒。",
+        "tools": "Web Worker API、Comlink"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "distance-field",
+      "zh": "距離場（SDF）",
+      "en": "Distance field (SDF / signed distance field)",
+      "aliases": [
+        "SDF",
+        "signed distance field",
+        "有號距離場"
+      ],
+      "layer": "principle",
+      "plain": "一張記錄「每個像素離形狀邊緣多遠」的圖，可以拿來畫平滑描邊、做縮放不失真的字形效果。",
+      "looks_like": "val-dorcia 的文字描邊是距離場的等值線，並在最細與最粗字重的距離場之間內插。",
+      "cards": [
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "distance-transform",
+        "fragment-shader"
+      ],
+      "usage": {
+        "search": [
+          "signed distance field text",
+          "sdf outline shader"
+        ],
+        "ask_ai": "請用字形的距離場做文字描邊動畫，描邊沿距離場等值線移動。",
+        "tools": "Web Worker 預算距離場、片段著色器取樣"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "distance-transform",
+      "zh": "距離轉換",
+      "en": "Distance transform",
+      "aliases": [
+        "距離變換",
+        "Felzenszwalb distance transform"
+      ],
+      "layer": "principle",
+      "plain": "把黑白圖轉成距離場的演算法，算出每個像素到最近邊緣的距離。",
+      "looks_like": "val-dorcia 的 worker 用拋物線下包絡法計算距離轉換，產生文字距離場。",
+      "cards": [
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "distance-field",
+        "web-worker"
+      ],
+      "usage": {
+        "search": [
+          "distance transform algorithm",
+          "felzenszwalb distance transform"
+        ],
+        "ask_ai": "請用距離轉換把字形點陣圖轉成距離場。",
+        "tools": "自寫或現成的距離轉換程式"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "mix-blend-difference",
+      "zh": "差值混色",
+      "en": "mix-blend-mode: difference",
+      "aliases": [
+        "difference 混色",
+        "差值混合",
+        "反相混色"
+      ],
+      "layer": "technique",
+      "plain": "把上層顏色與下層顏色相減，結果會隨背景明暗反相，讓文字疊在亮或暗的影像上都看得清楚。",
+      "looks_like": "val-dorcia 的頂欄、計數等介面文字與選取塗鴉線用 difference 混色；圖說不套用。",
+      "cards": [
+        "2026-12-25-val-dorcia-paper-ink-lime-color",
+        "2026-12-25-val-dorcia-fullbleed-hud-layout",
+        "2026-12-25-val-dorcia-theme-wave-sound-ui"
+      ],
+      "related": [],
+      "usage": {
+        "search": [
+          "mix-blend-mode difference text over image",
+          "difference blend overlay ui"
+        ],
+        "ask_ai": "請讓疊在照片上的介面文字用 mix-blend-mode: difference 自動反差，圖說維持固定顏色。",
+        "tools": "CSS mix-blend-mode"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "circular-reveal",
+      "zh": "圓形揭露轉場",
+      "en": "Circular reveal / radial wave transition",
+      "aliases": [
+        "圓形波轉場",
+        "radial reveal",
+        "circle wipe"
+      ],
+      "layer": "technique",
+      "plain": "從一個點擴散出圓形前沿，前沿掃過的地方換成新畫面。",
+      "looks_like": "val-dorcia 切換深淺色時，深色圓從右上按鈕擴散到整頁，前沿帶柔邊，照片在前沿附近彎曲。",
+      "cards": [
+        "2026-12-25-val-dorcia-theme-wave-sound-ui"
+      ],
+      "related": [
+        "smoothstep",
+        "curved-seam-transition"
+      ],
+      "usage": {
+        "search": [
+          "circular reveal transition",
+          "theme toggle circle reveal"
+        ],
+        "ask_ai": "請做深淺色切換：從按鈕位置擴散一個圓形波，前沿帶柔邊。",
+        "tools": "CSS clip-path circle()、View Transitions API、片段著色器"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "curved-seam-transition",
+      "zh": "弧形接縫轉場",
+      "en": "Curved seam transition",
+      "aliases": [
+        "弧形切換",
+        "curved wipe"
+      ],
+      "layer": "technique",
+      "plain": "兩張圖之間的分界線是弧線而不是直線，換圖時像底片或紙張被拉過去。",
+      "looks_like": "val-dorcia 換張時接縫中間比兩端凸出，接縫附近約 40px 內側向彎曲並有輕微色彩分離。",
+      "cards": [
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "motion-blur",
+        "circular-reveal"
+      ],
+      "usage": {
+        "search": [
+          "curved wipe transition",
+          "curved seam image transition shader"
+        ],
+        "ask_ai": "請做換圖轉場：接縫是弧形，接縫附近加上輕微彎曲與動態模糊。",
+        "tools": "片段著色器、GSAP"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "long-press",
+      "zh": "長按互動",
+      "en": "Long press / press and hold",
+      "aliases": [
+        "按住",
+        "press and hold"
+      ],
+      "layer": "technique",
+      "plain": "按住一段時間才觸發的操作，常用來藏彩蛋或進入另一種狀態。",
+      "looks_like": "val-dorcia 長按照片會暈染成水彩 Field notes，按住時出現 Blob 指示。",
+      "cards": [
+        "2026-12-25-val-dorcia-field-notes-paint-texture",
+        "responsive-dual-interaction-layout"
+      ],
+      "related": [
+        "wet-edge",
+        "web-audio-api"
+      ],
+      "usage": {
+        "search": [
+          "long press interaction",
+          "press and hold reveal"
+        ],
+        "ask_ai": "請做長按互動：按住照片時從按壓點擴散出另一個版本，並顯示長按進度指示。",
+        "tools": "Pointer Events、CSS 動畫"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "wet-edge",
+      "zh": "濕邊",
+      "en": "Wet edge",
+      "aliases": [
+        "水彩濕邊",
+        "watercolour edge"
+      ],
+      "layer": "technique",
+      "plain": "水彩或墨水暈開時，顏料聚在前沿內側形成的一圈較深邊緣。",
+      "looks_like": "val-dorcia 的 Field notes 暈染前沿內側有一圈暗 14% 的濕邊，完成後消失。",
+      "cards": [
+        "2026-12-25-val-dorcia-field-notes-paint-texture"
+      ],
+      "related": [
+        "long-press",
+        "value-noise"
+      ],
+      "usage": {
+        "search": [
+          "watercolor wet edge effect",
+          "pigment accumulation edge shader"
+        ],
+        "ask_ai": "請在水彩擴散前沿內側加一圈略深的濕邊，擴散完成後讓濕邊消失。",
+        "tools": "片段著色器"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "pixel-trail",
+      "zh": "像素軌跡",
+      "en": "Pixel trail",
+      "aliases": [
+        "游標像素軌跡",
+        "pixelated cursor trail"
+      ],
+      "layer": "technique",
+      "plain": "游標經過的地方暫時變成粗像素塊，邊緣因為每格門檻不同而碎裂。",
+      "looks_like": "val-dorcia 簡介頁人像上，游標經過處變成 12px 或 24px 的粗塊並印成螢光黃綠。",
+      "cards": [
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "pixelation-reveal",
+        "pointer-follow",
+        "custom-cursor"
+      ],
+      "usage": {
+        "search": [
+          "pixel trail cursor effect",
+          "pixelated mouse trail shader"
+        ],
+        "ask_ai": "請做游標像素軌跡：游標經過的區域變成粗像素塊，用強調色上色，邊緣碎裂後慢慢恢復。",
+        "tools": "片段著色器、Canvas"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "halftone",
+      "zh": "半色調網點",
+      "en": "Halftone",
+      "aliases": [
+        "網點",
+        "halftone dots"
+      ],
+      "layer": "technique",
+      "plain": "用大小不同的點表現明暗，點越大越暗，像印刷網點。",
+      "looks_like": "val-dorcia 簡介頁人像進場時，先出現 6px 一格的網點，再逐格變成照片。",
+      "cards": [
+        "2026-12-25-val-dorcia-curved-step-cursor-ui"
+      ],
+      "related": [
+        "dot-matrix-ascii-art",
+        "dithering"
+      ],
+      "usage": {
+        "search": [
+          "halftone shader",
+          "halftone dots image effect"
+        ],
+        "ask_ai": "請把照片轉成半色調網點，再逐格還原成照片。",
+        "tools": "片段著色器、CSS"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "paper-fibres",
+      "zh": "紙纖維",
+      "en": "Paper fibres",
+      "aliases": [
+        "紙張纖維紋理",
+        "paper fiber texture"
+      ],
+      "layer": "technique",
+      "plain": "沿同一方向拉長的細雜訊，模擬紙張纖維的紋理。",
+      "looks_like": "val-dorcia 的文字顯影效果中，墨在還濕時會沿紙纖維滲出邊緣，乾了再收回。",
+      "cards": [
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "paper-like-interface",
+        "value-noise"
+      ],
+      "usage": {
+        "search": [
+          "paper fibre texture shader",
+          "paper fiber noise"
+        ],
+        "ask_ai": "請用沿同一方向拉長的細雜訊做紙纖維紋理。",
+        "tools": "片段著色器、紋理貼圖"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "developer-tray-reveal",
+      "zh": "顯影盤顯影",
+      "en": "Developer tray reveal",
+      "aliases": [
+        "相片顯影文字",
+        "photo develop reveal"
+      ],
+      "layer": "technique",
+      "plain": "文字像相片在顯影液裡一樣，從曝光最強的筆畫中心先浮現，邊緣最後出現。",
+      "looks_like": "val-dorcia 文字顯影效果之一：筆畫核心先出現銀鹽顆粒，再轉成墨色。",
+      "cards": [
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "distance-field",
+        "dithering",
+        "blur-reveal"
+      ],
+      "usage": {
+        "search": [
+          "photo develop text reveal",
+          "developer tray reveal animation"
+        ],
+        "ask_ai": "請做文字顯影動畫：筆畫中心先浮現顆粒，邊緣最後出現，最後變成清楚的字。",
+        "tools": "片段著色器、距離場"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "variable-font",
+      "zh": "可變字體",
+      "en": "Variable font",
+      "aliases": [
+        "可變字型",
+        "variable fonts"
+      ],
+      "layer": "technique",
+      "plain": "一個字體檔內含可連續調整的軸向（例如字重），可以用小數值設定字重。",
+      "looks_like": "val-dorcia 的介面文字用 Timeless Sans 可變字體，字重 420。",
+      "cards": [
+        "2026-12-25-val-dorcia-eiko-sans-typography"
+      ],
+      "related": [
+        "outlined-stroke-text"
+      ],
+      "usage": {
+        "search": [
+          "variable font weight axis",
+          "css font-variation-settings"
+        ],
+        "ask_ai": "請用可變字體，字重設為 420，字距 -0.02em。",
+        "tools": "CSS font-weight 小數值、font-variation-settings"
+      },
+      "status": "確認",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "masonry-layout",
+      "zh": "錯落多欄排列",
+      "en": "Masonry layout",
+      "aliases": [
+        "瀑布流",
+        "masonry grid"
+      ],
+      "layer": "technique",
+      "plain": "多欄排列，每欄的項目上下錯開，高度不一的圖片也能緊密排列。",
+      "looks_like": "val-dorcia 的格狀總覽把 48 張照片排成錯落的多欄，每張旁有編號與標題。",
+      "cards": [
+        "2026-12-25-val-dorcia-fullbleed-hud-layout"
+      ],
+      "related": [
+        "photography-portfolio"
+      ],
+      "usage": {
+        "search": [
+          "masonry layout gallery",
+          "staggered column photo grid"
+        ],
+        "ask_ai": "請把作品排成錯落的多欄總覽，每張附編號與標題。",
+        "tools": "CSS columns、CSS grid masonry、自寫定位"
+      },
+      "status": "推測",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "preload-intro-sequence",
+      "zh": "載入開場序列",
+      "en": "Preloader intro sequence",
+      "aliases": [
+        "開場動畫",
+        "loader intro"
+      ],
+      "layer": "technique",
+      "plain": "載入期間播放的開場動畫，載入完成後銜接到主畫面。",
+      "looks_like": "val-dorcia 開場先在中央顯影一張小圖，再把 48 張照片錯開鋪滿，最後推進到選中的一張。",
+      "cards": [
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "blur-reveal"
+      ],
+      "usage": {
+        "search": [
+          "preloader intro animation gallery",
+          "loading intro sequence reveal"
+        ],
+        "ask_ai": "請做開場：中央小圖先出現，接著整批縮圖錯開鋪滿，最後推進到主畫面的那張。",
+        "tools": "GSAP 時間軸、片段著色器"
+      },
+      "status": "推測",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "photography-portfolio",
+      "zh": "攝影作品集網站",
+      "en": "Photography portfolio",
+      "aliases": [
+        "攝影作品集",
+        "photo portfolio"
+      ],
+      "layer": "style",
+      "plain": "以照片為主角的作品集形式，介面文字小、退到畫面邊緣，底色保持中性。",
+      "looks_like": "val-dorcia 照片置中，四角放小字介面，可切換格狀總覽。",
+      "cards": [
+        "2026-12-25-val-dorcia-paper-ink-lime-color",
+        "2026-12-25-val-dorcia-fullbleed-hud-layout",
+        "2026-12-25-val-dorcia-intro-gather-ui"
+      ],
+      "related": [
+        "paper-like-interface",
+        "masonry-layout"
+      ],
+      "usage": {
+        "search": [
+          "photography portfolio website",
+          "minimal photo portfolio ui"
+        ],
+        "ask_ai": "請做攝影作品集：照片置中、介面小字放四角、提供格狀總覽。",
+        "tools": "—"
+      },
+      "status": "推測",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "paper-like-interface",
+      "zh": "紙感介面",
+      "en": "Paper-like interface",
+      "aliases": [
+        "紙本質感",
+        "paper texture ui"
+      ],
+      "layer": "style",
+      "plain": "用米色或淺灰紙色、細點陣、纖維與濕邊等細節，讓畫面有紙本的觸感。",
+      "looks_like": "val-dorcia 的淺灰點陣底，以及長按後米色紙底、筆刷邊緣的 Field notes。",
+      "cards": [
+        "2026-12-25-val-dorcia-paper-ink-lime-color",
+        "2026-12-25-val-dorcia-field-notes-paint-texture"
+      ],
+      "related": [
+        "paper-fibres",
+        "wet-edge",
+        "grid-paper-background"
+      ],
+      "usage": {
+        "search": [
+          "paper texture ui design",
+          "paper like interface"
+        ],
+        "ask_ai": "請做紙感介面：淺灰或米色底、極淡點陣，圖片邊緣帶紙張或筆刷質感。",
+        "tools": "CSS、片段著色器"
+      },
+      "status": "推測",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "pointer-events",
+      "zh": "指標事件",
+      "en": "Pointer Events",
+      "aliases": [
+        "pointerdown",
+        "setPointerCapture"
+      ],
+      "layer": "tech",
+      "plain": "同一套事件同時處理滑鼠、觸控筆和手指。",
+      "looks_like": "桌機拖曳和手機觸控用同一段程式，月球會跟著指標移動。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "drag-threshold-snap",
+        "pointer-follow"
+      ],
+      "usage": {
+        "search": [
+          "Pointer Events setPointerCapture",
+          "pointerdown pointermove pointerup"
+        ],
+        "ask_ai": "用 pointerdown / pointermove / pointerup，並 setPointerCapture，讓滑鼠和觸控共用同一套拖曳。",
+        "tools": "瀏覽器原生 Pointer Events，不需函式庫。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "procedural-texture",
+      "zh": "程式化紋理",
+      "en": "Procedural texture",
+      "aliases": [
+        "程式生成紋理",
+        "procedural texture generation"
+      ],
+      "layer": "technique",
+      "plain": "不載入圖片，用雜訊和簡單形狀在程式裡畫出材質。",
+      "looks_like": "銀灰底上有大小不一的坑和較暗的斑塊，而且可以左右無縫重複。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "value-noise",
+        "sphere-mapping",
+        "offscreen-canvas"
+      ],
+      "usage": {
+        "search": [
+          "procedural texture canvas craters",
+          "tileable procedural moon texture"
+        ],
+        "ask_ai": "用離屏 canvas 產生可平鋪的隕石坑灰階紋理，不要載入圖片。",
+        "tools": "Canvas 2D 離屏畫布加值雜訊即可，不需貼圖檔。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "sphere-mapping",
+      "zh": "球面映射",
+      "en": "Sphere mapping",
+      "aliases": [
+        "球面貼圖",
+        "spherical mapping"
+      ],
+      "layer": "principle",
+      "plain": "把平面紋理依球面經緯度貼到圓上，邊緣會被壓縮。",
+      "looks_like": "圓形看起來像立體球，紋理移動時像在滾。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "procedural-texture",
+        "rim-light"
+      ],
+      "usage": {
+        "search": [
+          "sphere mapping canvas 2d",
+          "spherical texture projection atan2"
+        ],
+        "ask_ai": "用 atan2(nx, nz) 把紋理貼到圓上，做出球面滾動，邊緣要有壓縮。",
+        "tools": "Canvas 2D 逐像素取樣即可。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "vortex-particle-trails",
+      "zh": "旋渦粒子軌跡",
+      "en": "Vortex particle trails",
+      "aliases": [
+        "旋渦火花",
+        "spiral particle trails"
+      ],
+      "layer": "technique",
+      "plain": "粒子一邊往外跑、一邊繞圈，畫出來是螺旋弧線。",
+      "looks_like": "日蝕瞬間從黑盤背後旋出橘金長線，之後轉紫藍。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "particle-burst",
+        "motion-trail",
+        "additive-blending"
+      ],
+      "usage": {
+        "search": [
+          "vortex particle spiral trail canvas",
+          "swirling particle trails"
+        ],
+        "ask_ai": "用極座標讓半徑外擴、角度旋轉，畫成弧形拖尾。",
+        "tools": "Canvas 2D 即可。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "solar-corona",
+      "zh": "日冕光環",
+      "en": "Solar corona",
+      "aliases": [
+        "日冕",
+        "corona ring"
+      ],
+      "layer": "technique",
+      "plain": "日全蝕時，黑盤外圍露出的一圈太陽外層光。",
+      "looks_like": "暗色月球外緣一圈細白光，外面有柔光。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "rim-light"
+      ],
+      "usage": {
+        "search": [
+          "solar corona ring eclipse ui",
+          "eclipse corona glow"
+        ],
+        "ask_ai": "在圓盤外加一圈細白邊和柔和外光。",
+        "tools": "CSS box-shadow 或 Canvas 描邊都可以。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "rim-light",
+      "zh": "邊緣光",
+      "en": "Rim light",
+      "aliases": [
+        "輪廓光",
+        "rim lighting"
+      ],
+      "layer": "technique",
+      "plain": "光從物體背後或側後方來，只把輪廓邊緣照亮。",
+      "looks_like": "暗色球體中間很黑，邊緣有一圈亮邊。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+      ],
+      "related": [
+        "solar-corona"
+      ],
+      "usage": {
+        "search": [
+          "rim light",
+          "rim lighting sphere"
+        ],
+        "ask_ai": "暗色球體保留細邊緣光，中心不要提亮。",
+        "tools": "逐像素依邊緣距離提亮，或用細描邊。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "drag-threshold-snap",
+      "zh": "拖曳門檻吸附",
+      "en": "Drag threshold snap",
+      "aliases": [
+        "拖曳門檻彈回",
+        "snap back threshold"
+      ],
+      "layer": "principle",
+      "plain": "拖過一半才切到另一側，沒過就彈回原位。",
+      "looks_like": "輕推月球會跟著走，放手後回到原本那一側。",
+      "cards": [
+        "2026-12-28-sergizal-eclipse-toggle-ui"
+      ],
+      "related": [
+        "pointer-events"
+      ],
+      "usage": {
+        "search": [
+          "drag threshold snap back",
+          "drag release snap to side"
+        ],
+        "ask_ai": "放手時若進度小於 0.5 就回到起點，過半才停在另一側。",
+        "tools": "Pointer Events 加上放手時的門檻判斷。"
+      },
+      "status": "推測",
+      "added": "2026-12-28"
+    }
+  ]
+}

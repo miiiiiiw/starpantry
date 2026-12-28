@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>捲動位置驅動的區塊變形 Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f4f0;
+    --card: #ffffff;
+    --ink: #161618;
+    --muted: #6b7280;
+    --border: rgba(22,22,24,0.09);
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: rgba(0,0,0,0.06);
+    z-index: 10;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: #161618;
+    transition: width 0.05s linear;
+  }
+  .hud {
+    position: fixed;
+    top: 10px; right: 12px;
+    z-index: 10;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(255,255,255,0.9);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: var(--muted);
+    backdrop-filter: blur(6px);
+  }
+  .scroller {
+    height: 100%;
+    overflow-y: auto;
+    padding: 36px 20px 64px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .intro {
+    max-width: 520px;
+    margin: 0 auto 28px;
+    text-align: center;
+  }
+  .intro h1 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .intro p { font-size: 13px; color: var(--muted); }
+  .bands {
+    max-width: 520px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .roll-band {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    will-change: transform, opacity;
+  }
+  .band-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #fff;
+    background: var(--accent, #161618);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .roll-band h2 { font-size: 16px; margin-bottom: 6px; }
+  .roll-band p { font-size: 13px; line-height: 1.65; color: var(--muted); }
+  .band-meta {
+    margin-top: 12px;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #9ca3af;
+  }
+</style>
+</head>
+<body>
+<div class="progress-bar"><div class="progress-fill" id="pFill"></div></div>
+<div class="hud" id="hud">scroll: 0%</div>
+
+<div class="scroller" id="scroller">
+  <div class="intro">
+    <h1>上下捲動這個區塊 ↓</h1>
+    <p>每個卡片依視窗相對位置算出進度 t ∈ [0, 1]，進場前 30% 與離場後 30% 透過 smoothstep 驅動 3D 透視翻轉，中間 40% 保持平穩閱讀。</p>
+  </div>
+  <div class="bands">
+    <article class="roll-band" style="--accent:#18181b">
+      <span class="band-tag">01 · 進場傾斜</span>
+      <h2>Smoothstep 視窗進度</h2>
+      <p>不用一次性的 fade-in，而是把捲動位置當成連續手把。往回捲時會平順倒帶，手感更貼近實體捲軸。</p>
+      <div class="band-meta" data-meta>rotateX: 0.0deg · scale: 1.000</div>
+    </article>
+    <article class="roll-band" style="--accent:#2563eb">
+      <span class="band-tag">02 · 軸心切換</span>
+      <h2>4% / 96% 雙軸心透視</h2>
+      <p>進入視窗底部時軸心在頂部（4%），離開視窗頂部時軸心切到底部（96%），避免卡片邊緣過度拉扯。</p>
+      <div class="band-meta" data-meta>rotateX: 0.0deg · scale: 1.000</div>
+    </article>
+    <article class="roll-band" style="--accent:#0f766e">
+      <span class="band-tag">03 · 中央靜止帶</span>
+      <h2>40% 閱讀安全區</h2>
+      <p>卡片落於畫面中央 30%–70% 區間時，變形角度歸零、完全水平，確保長文閱讀不會晃眼。</p>
+      <div class="band-meta" data-meta>rotateX: 0.0deg · scale: 1.000</div>
+    </article>
+    <article class="roll-band" style="--accent:#c2410c">
+      <span class="band-tag">04 · 低耗能實作</span>
+      <h2>原生 rAF + Transform</h2>
+      <p>只更新 transform 與 opacity，不觸發版面重排（reflow）；小螢幕自動減半旋轉角度以維持可讀性。</p>
+      <div class="band-meta" data-meta>rotateX: 0.0deg · scale: 1.000</div>
+    </article>
+    <article class="roll-band" style="--accent:#7c3aed">
+      <span class="band-tag">05 · 可逆互動</span>
+      <h2>來回捲動即時同步</h2>
+      <p>所有幾何狀態由當前捲動量決定，無累積誤差，隨時往回捲都能回到精準的對應姿態。</p>
+      <div class="band-meta" data-meta>rotateX: 0.0deg · scale: 1.000</div>
+    </article>
+  </div>
+</div>
+
+<script>
+(() => {
+  const scroller = document.getElementById('scroller');
+  const bands = [...document.querySelectorAll('.roll-band')];
+  const pFill = document.getElementById('pFill');
+  const hud = document.getElementById('hud');
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  let ticking = false;
+  function update() {
+    ticking = false;
+    const vh = scroller.clientHeight;
+    const maxScroll = Math.max(1, scroller.scrollHeight - vh);
+    const pct = clamp(scroller.scrollTop / maxScroll, 0, 1);
+    pFill.style.width = (pct * 100).toFixed(1) + '%';
+    hud.textContent = `scroll: ${Math.round(pct * 100)}%`;
+
+    const maxDeg = window.innerWidth < 520 ? 10 : 18;
+    const scRect = scroller.getBoundingClientRect();
+
+    for (const el of bands) {
+      const r = el.getBoundingClientRect();
+      const center = (r.top - scRect.top) + r.height / 2;
+      const ratio = center / vh; // 0 = top, 1 = bottom
+
+      let angle = 0;
+      let scale = 1;
+      let opacity = 1;
+      let origin = '50% 50%';
+
+      if (ratio > 0.72) {
+        const k = smoothstep(0.72, 1.15, ratio);
+        angle = -k * maxDeg;
+        scale = 1 - k * 0.07;
+        opacity = 1 - k * 0.35;
+        origin = '50% 4%';
+      } else if (ratio < 0.28) {
+        const k = smoothstep(0.28, -0.15, ratio);
+        angle = k * maxDeg;
+        scale = 1 - k * 0.07;
+        opacity = 1 - k * 0.35;
+        origin = '50% 96%';
+      }
+
+      el.style.transformOrigin = origin;
+      el.style.transform = `perspective(900px) rotateX(${angle.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+      el.style.opacity = opacity.toFixed(3);
+      const meta = el.querySelector('[data-meta]');
+      if (meta) meta.textContent = `rotateX: ${angle.toFixed(1)}deg · scale: ${scale.toFixed(3)}`;
+    }
+  }
+
+  scroller.addEventListener('scroll', () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
+</script>
+</body>
+</html>

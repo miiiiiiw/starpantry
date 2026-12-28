@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>程式化雜訊紋理與去色帶顆粒 Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; width: 100%;
+    background: #0b1026;
+    color: #f3f4f6;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  canvas#noise {
+    position: fixed;
+    inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+  }
+  .badge {
+    position: fixed;
+    top: 14px; left: 16px;
+    z-index: 2;
+    font-size: 12px;
+    color: rgba(255,255,255,0.82);
+    background: rgba(11,16,38,0.55);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 5px 11px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+  }
+  .controls {
+    position: fixed;
+    left: 50%; bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 9px 15px;
+    border-radius: 14px;
+    background: rgba(11,16,38,0.72);
+    border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(10px);
+    max-width: calc(100vw - 24px);
+  }
+  .ctrl {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.78);
+    white-space: nowrap;
+  }
+  input[type="range"] { width: 80px; accent-color: #f2a07b; cursor: pointer; }
+  .pal-btn {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .pal-btn.active {
+    background: #fff;
+    color: #0b1026;
+    border-color: #fff;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<canvas id="noise"></canvas>
+<div class="badge">低解析 fBm 值雜訊 + 域扭曲 + 去色帶顆粒（純 Canvas 2D）</div>
+
+<div class="controls">
+  <label class="ctrl">速度
+    <input type="range" id="speedSlider" min="0" max="2.5" step="0.1" value="0.9">
+  </label>
+  <label class="ctrl">尺度
+    <input type="range" id="scaleSlider" min="1.5" max="6" step="0.25" value="3.0">
+  </label>
+  <label class="ctrl">顆粒
+    <input type="range" id="ditherSlider" min="0" max="16" step="1" value="6">
+  </label>
+  <button class="pal-btn active" data-pal="0">深海暮光</button>
+  <button class="pal-btn" data-pal="1">冷霧地平線</button>
+  <button class="pal-btn" data-pal="2">暖陶流沙</button>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('noise');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  // Low-res simulation buffer upscaled smoothly by CSS
+  const W = 160, H = 96;
+  canvas.width = W;
+  canvas.height = H;
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+
+  const palettes = [
+    [[11, 16, 38], [31, 112, 140], [242, 160, 123]], // Deep sea + coral
+    [[8, 12, 22], [32, 74, 135], [164, 212, 255]],   // Impermanence blue glow
+    [[24, 18, 16], [138, 72, 52], [238, 206, 172]]   // Warm clay
+  ];
+  let palIdx = 0;
+  let speed = 0.9, scale = 3.0, dither = 6;
+
+  document.getElementById('speedSlider').addEventListener('input', e => speed = +e.target.value);
+  document.getElementById('scaleSlider').addEventListener('input', e => scale = +e.target.value);
+  document.getElementById('ditherSlider').addEventListener('input', e => dither = +e.target.value);
+  const palBtns = [...document.querySelectorAll('.pal-btn')];
+  palBtns.forEach(b => b.addEventListener('click', () => {
+    palIdx = +b.dataset.pal;
+    palBtns.forEach(x => x.classList.toggle('active', x === b));
+  }));
+
+  function hash(ix, iy) {
+    let n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  }
+  function vnoise(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy), b = hash(ix + 1, iy);
+    const c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  function fbm(x, y) {
+    let v = 0, amp = 0.52;
+    for (let i = 0; i < 4; i++) {
+      v += amp * vnoise(x, y);
+      x *= 2.03; y *= 2.03; amp *= 0.5;
+    }
+    return v;
+  }
+
+  let t = 0;
+  let last = performance.now();
+  function render(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    t += dt * 0.22 * speed;
+
+    const pal = palettes[palIdx];
+    let p = 0;
+    for (let y = 0; y < H; y++) {
+      const ny = (y / H) * scale;
+      const vy = (y / H - 0.5) * 2;
+      for (let x = 0; x < W; x++) {
+        const nx = (x / W) * scale * (W / H);
+        const vx = (x / W - 0.5) * 2;
+
+        // Domain warping
+        const wx = fbm(nx + t * 0.7, ny - t * 0.4);
+        const wy = fbm(nx - t * 0.5 + 4.2, ny + t * 0.6 + 1.7);
+        let n = fbm(nx + wx * 1.45, ny + wy * 1.45);
+
+        // Soft vignette
+        const vig = Math.max(0.25, 1 - (vx * vx + vy * vy) * 0.38);
+        n = Math.max(0, Math.min(1, n * vig * 1.15));
+
+        // 3-stop palette interpolation
+        let r, g, b;
+        if (n < 0.55) {
+          const k = n / 0.55;
+          r = pal[0][0] + (pal[1][0] - pal[0][0]) * k;
+          g = pal[0][1] + (pal[1][1] - pal[0][1]) * k;
+          b = pal[0][2] + (pal[1][2] - pal[0][2]) * k;
+        } else {
+          const k = (n - 0.55) / 0.45;
+          r = pal[1][0] + (pal[2][0] - pal[1][0]) * k;
+          g = pal[1][1] + (pal[2][1] - pal[1][1]) * k;
+          b = pal[1][2] + (pal[2][2] - pal[1][2]) * k;
+        }
+
+        // Anti-banding dither grain
+        const grain = dither ? (Math.random() - 0.5) * dither : 0;
+        data[p++] = Math.max(0, Math.min(255, r + grain));
+        data[p++] = Math.max(0, Math.min(255, g + grain));
+        data[p++] = Math.max(0, Math.min(255, b + grain));
+        data[p++] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

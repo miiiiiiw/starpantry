@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游標感應與磁吸互動 Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #111216;
+    --surface: #1a1c23;
+    --border: rgba(255,255,255,0.1);
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #ff6b35;
+    --accent2: #38bdf8;
+  }
+  html, body {
+    height: 100%; width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+  }
+  .stage {
+    position: relative;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 20px 20px 76px;
+  }
+  canvas#field {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .hint {
+    position: relative;
+    z-index: 2;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    text-align: center;
+  }
+  .gaze-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+  .eyes-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    border-radius: 999px;
+    background: rgba(26,28,35,0.88);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+  }
+  .eye {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: #f8fafc;
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.22);
+  }
+  .pupil {
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: #111216;
+    position: relative;
+    will-change: transform;
+  }
+  .pupil::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 3px;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .mag-group {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px;
+  }
+  .mag-btn {
+    position: relative;
+    padding: 14px 24px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(26,28,35,0.92);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    will-change: transform;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.3);
+  }
+  .mag-btn.primary {
+    background: linear-gradient(135deg, #ff6b35, #e84855);
+    border-color: rgba(255,255,255,0.22);
+    color: #fff;
+  }
+  .mag-btn.active {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 3px rgba(56,189,248,0.22), 0 14px 32px rgba(0,0,0,0.4);
+  }
+  .controls {
+    position: fixed;
+    left: 50%; bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 9px 16px;
+    border-radius: 14px;
+    background: rgba(17,18,22,0.88);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    max-width: calc(100vw - 24px);
+  }
+  .ctrl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .ctrl strong { color: var(--text); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+  input[type="range"] {
+    width: 96px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="field"></canvas>
+  <div class="hint">移動滑鼠或手指滑過畫面，觀察背景感應場、視線凝視與磁吸按鈕的近距離引力</div>
+
+  <div class="gaze-row">
+    <div class="eyes-card" aria-label="視線追蹤示範">
+      <div class="eye"><div class="pupil" data-pupil></div></div>
+      <div class="eye"><div class="pupil" data-pupil></div></div>
+    </div>
+  </div>
+
+  <div class="mag-group">
+    <button class="mag-btn primary" data-mag>磁吸主按鈕</button>
+    <button class="mag-btn" data-mag>探索細節</button>
+    <button class="mag-btn" data-mag>光學聚焦</button>
+  </div>
+</div>
+
+<div class="controls">
+  <label class="ctrl">感應半徑
+    <input type="range" id="radiusSlider" min="90" max="280" value="175">
+    <strong id="radiusVal">175px</strong>
+  </label>
+  <label class="ctrl">磁吸強度
+    <input type="range" id="strengthSlider" min="0.1" max="0.65" step="0.05" value="0.35">
+    <strong id="strengthVal">0.35</strong>
+  </label>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('field');
+  const ctx = canvas.getContext('2d');
+  const pupils = [...document.querySelectorAll('[data-pupil]')];
+  const mags = [...document.querySelectorAll('[data-mag]')].map(el => ({
+    el, tx: 0, ty: 0, x: 0, y: 0, scale: 1, tScale: 1
+  }));
+  const pupilStates = pupils.map(el => ({ el, x: 0, y: 0 }));
+
+  const radiusSlider = document.getElementById('radiusSlider');
+  const strengthSlider = document.getElementById('strengthSlider');
+  const radiusVal = document.getElementById('radiusVal');
+  const strengthVal = document.getElementById('strengthVal');
+
+  let radius = +radiusSlider.value;
+  let strength = +strengthSlider.value;
+  radiusSlider.addEventListener('input', () => { radius = +radiusSlider.value; radiusVal.textContent = radius + 'px'; });
+  strengthSlider.addEventListener('input', () => { strength = +strengthSlider.value; strengthVal.textContent = strength.toFixed(2); });
+
+  let pointer = { x: -9999, y: -9999, active: false };
+  let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dots = [];
+
+  function resize() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dots = [];
+    const gap = w < 520 ? 28 : 34;
+    for (let y = gap / 2; y < h; y += gap) {
+      for (let x = gap / 2; x < w; x += gap) {
+        dots.push({ ox: x, oy: y, x, y });
+      }
+    }
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function setPointer(x, y) { pointer.x = x; pointer.y = y; pointer.active = true; }
+  window.addEventListener('pointermove', e => setPointer(e.clientX, e.clientY));
+  window.addEventListener('pointerdown', e => setPointer(e.clientX, e.clientY));
+  window.addEventListener('pointerleave', () => { pointer.active = false; });
+
+  mags.forEach(m => {
+    m.el.addEventListener('click', () => {
+      m.el.classList.toggle('active');
+      m.scale = 0.92;
+    });
+  });
+
+  function loop() {
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Proximity dot field
+    for (let i = 0; i < dots.length; i++) {
+      const d = dots[i];
+      let targetX = d.ox, targetY = d.oy, alpha = 0.16, size = 1.6, hot = 0;
+      if (pointer.active) {
+        const dx = pointer.x - d.ox;
+        const dy = pointer.y - d.oy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius) {
+          const f = Math.pow(1 - dist / radius, 2);
+          targetX = d.ox + dx * f * strength * 0.42;
+          targetY = d.oy + dy * f * strength * 0.42;
+          alpha = 0.18 + f * 0.82;
+          size = 1.6 + f * 2.8;
+          hot = f;
+        }
+      }
+      d.x += (targetX - d.x) * 0.16;
+      d.y += (targetY - d.y) * 0.16;
+      ctx.fillStyle = hot > 0.05
+        ? `rgba(${Math.round(255 - 199 * (1 - hot))}, ${Math.round(107 + 82 * (1 - hot))}, ${Math.round(53 + 195 * (1 - hot))}, ${alpha.toFixed(3)})`
+        : `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Eye gaze tracking (clamped ±7px with smooth lerp)
+    for (const p of pupilStates) {
+      const rect = p.el.parentElement.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let tx = 0, ty = 0;
+      if (pointer.active) {
+        const dx = pointer.x - cx;
+        const dy = pointer.y - cy;
+        const angle = Math.atan2(dy, dx);
+        const dist = Math.min(Math.hypot(dx, dy) / 28, 7.5);
+        tx = Math.cos(angle) * dist;
+        ty = Math.sin(angle) * dist;
+      }
+      p.x += (tx - p.x) * 0.14;
+      p.y += (ty - p.y) * 0.14;
+      p.el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, 0)`;
+    }
+
+    // 3. Magnetic buttons
+    for (const m of mags) {
+      const rect = m.el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2 - m.x;
+      const cy = rect.top + rect.height / 2 - m.y;
+      m.tx = 0; m.ty = 0; m.tScale = 1;
+      if (pointer.active) {
+        const dx = pointer.x - cx;
+        const dy = pointer.y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius) {
+          const pull = Math.pow(1 - dist / radius, 1.35) * strength;
+          m.tx = Math.max(-24, Math.min(24, dx * pull * 0.55));
+          m.ty = Math.max(-24, Math.min(24, dy * pull * 0.55));
+          m.tScale = 1 + pull * 0.14;
+        }
+      }
+      m.x += (m.tx - m.x) * 0.15;
+      m.y += (m.ty - m.y) * 0.15;
+      m.scale += (m.tScale - m.scale) * 0.18;
+      m.el.style.transform = `translate3d(${m.x.toFixed(2)}px, ${m.y.toFixed(2)}px, 0) scale(${m.scale.toFixed(3)})`;
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
