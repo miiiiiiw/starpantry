@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<link rel="icon" href="data:," />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>oiloil.org 首屏人物視線追蹤 × 240 格狗狗轉頭</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #181818;
+    --muted: #8b8b89;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", sans-serif;
+  }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background-color: #ffffff;
+    background-image: linear-gradient(to right, #efefef 1px, transparent 1px), linear-gradient(to bottom, #efefef 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--ink); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  .stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
+  canvas#heroCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .readout {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: #555; font-variant-numeric: tabular-nums;
+    background: rgba(255,255,255,0.88); backdrop-filter: blur(8px);
+    border: 1px solid rgba(0,0,0,0.08); border-radius: 999px;
+    padding: 4px 12px; white-space: nowrap; pointer-events: none; z-index: 6;
+    max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis;
+  }
+  .controls {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.9); backdrop-filter: blur(10px);
+    border: 1px solid rgba(0,0,0,0.1); border-radius: 999px;
+    padding: 4px 6px; z-index: 10; max-width: calc(100vw - 16px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+  }
+  .btn { border: none; background: transparent; color: var(--ink); font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 5px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background 0.16s, color 0.16s; }
+  .btn:hover { background: rgba(0,0,0,0.06); }
+  .btn.active { background: var(--ink); color: #fff; }
+  .sep { width: 1px; height: 14px; background: rgba(0,0,0,0.14); flex-shrink: 0; }
+  @media (max-width: 520px) { .btn { font-size: 10.5px; padding: 5px 7px; } .readout { font-size: 10.5px; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="readout" id="readout">移動游標或觸控拖曳 · 狗狗精靈格 #157 / 240</div>
+  <canvas id="heroCanvas"></canvas>
+  <div class="controls">
+    <button class="btn" id="btnOrbit">自動環繞示範</button>
+    <span class="sep"></span>
+    <button class="btn" id="btnBlink">眨眼</button>
+    <button class="btn" id="btnReset">復位 #157</button>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById("heroCanvas");
+  const ctx = canvas.getContext("2d");
+  const readout = document.getElementById("readout");
+  const btnOrbit = document.getElementById("btnOrbit");
+
+  let W = 900, H = 520, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize); resize();
+
+  // State matching oiloil.org exact mechanics:
+  // 1) Person pupils: lerp 0.14, clamp +-3.2px / +-2.4px, periodic 5.6s blink
+  // 2) Dog 240-frame SmoothDamp: smoothTime = 0.11s, maxSpeed = 460, neutral = 157
+  let ptrX = W * 0.65, ptrY = H * 0.42;
+  let autoOrbit = false;
+  let eyeX = 0, eyeY = 0;
+  let dogFrame = 157, dogVel = 0;
+  let dogLookX = 0, dogLookY = 0;
+  let manualBlinkUntil = 0;
+
+  canvas.addEventListener("pointermove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    ptrX = e.clientX - r.left; ptrY = e.clientY - r.top;
+    if (autoOrbit) { autoOrbit = false; btnOrbit.classList.remove("active"); }
+  });
+  canvas.addEventListener("pointerdown", (e) => {
+    const r = canvas.getBoundingClientRect();
+    ptrX = e.clientX - r.left; ptrY = e.clientY - r.top;
+    if (autoOrbit) { autoOrbit = false; btnOrbit.classList.remove("active"); }
+  });
+
+  btnOrbit.addEventListener("click", () => {
+    autoOrbit = !autoOrbit;
+    btnOrbit.classList.toggle("active", autoOrbit);
+  });
+  document.getElementById("btnBlink").addEventListener("click", () => { manualBlinkUntil = performance.now() + 190; });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    autoOrbit = false; btnOrbit.classList.remove("active");
+    ptrX = W * 0.55; ptrY = H * 0.46;
+  });
+
+  // Unity/oiloil SmoothDamp for circular 240 frames
+  function smoothDampCircular(cur, target, vel, smoothTime, maxSpeed, dt) {
+    let delta = ((target - cur + 360) % 240) - 120;
+    const maxDelta = maxSpeed * smoothTime;
+    delta = Math.max(-maxDelta, Math.min(maxDelta, delta));
+    const omega = 2 / Math.max(0.0001, smoothTime);
+    const x = omega * dt;
+    const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const temp = (vel + omega * (-delta)) * dt;
+    const newVel = (vel - omega * temp) * exp;
+    let out = cur + delta + (-delta + temp) * exp;
+    out = ((out % 240) + 240) % 240;
+    return { value: out, vel: newVel };
+  }
+
+  function drawPerson(cx, cy, sc, now, isBlinking) {
+    // Subtle 5.4s breathing animation (translateY -2px, rotate -0.25deg)
+    const breath = (Math.sin((now / 5400) * Math.PI * 2) + 1) * 0.5;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    ctx.translate(0, -breath * 2.2);
+    ctx.rotate((-0.25 * breath * Math.PI) / 180);
+
+    ctx.strokeStyle = "#1d1d1d"; ctx.fillStyle = "#ffffff"; ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+    // Crossed skinny legs
+    ctx.beginPath(); ctx.moveTo(-4, 24); ctx.quadraticCurveTo(2, 68, 12, 114); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10, 22); ctx.quadraticCurveTo(8, 66, 30, 108); ctx.stroke();
+    // Shoes
+    ctx.beginPath(); ctx.ellipse(15, 116, 8, 3.8, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(31, 110, 7.5, 3.5, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // White T-shirt torso
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(-16, -26); ctx.lineTo(14, -24); ctx.lineTo(18, 24); ctx.lineTo(-10, 26); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Left leaning arm resting on bold "s"
+    ctx.beginPath(); ctx.moveTo(-15, -20); ctx.lineTo(-42, -16); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-43, -16, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Right arm relaxed
+    ctx.beginPath(); ctx.moveTo(14, -18); ctx.quadraticCurveTo(22, 6, 26, 28); ctx.stroke();
+
+    // Neck & round head
+    ctx.beginPath(); ctx.moveTo(-2, -26); ctx.lineTo(-2, -34); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(0, -56, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 3 little hair tufts on top
+    ctx.beginPath(); ctx.moveTo(3, -80); ctx.quadraticCurveTo(8, -88, 12, -85); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -79); ctx.quadraticCurveTo(13, -86, 17, -81); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1, -80); ctx.quadraticCurveTo(1, -87, 5, -88); ctx.stroke();
+
+    // Round glasses frames
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(-9, -56, 8.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(10, -55, 8.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-0.8, -56); ctx.lineTo(1.8, -55.5); ctx.stroke();
+    // Side temples
+    ctx.beginPath(); ctx.moveTo(-17.2, -56); ctx.lineTo(-23.5, -57); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18.2, -55); ctx.lineTo(23.5, -56); ctx.stroke();
+
+    // Layer 2: Pupils tracking pointer (or blink lid line)
+    if (isBlinking) {
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-13, -56); ctx.lineTo(-5, -56); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -55); ctx.lineTo(14, -55); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#181818";
+      ctx.beginPath(); ctx.arc(-9 + eyeX, -56 + eyeY, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(10 + eyeX, -55 + eyeY, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Gentle smile
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, -44, 4.5, 0.25, Math.PI - 0.25); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Layer 3: Golden-and-white Border Collie/Sheltie with smooth 360-degree head turn
+  function drawDog(cx, cy, sc, lookX, lookY) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    ctx.strokeStyle = "#3a2d1c"; ctx.lineWidth = 1.8; ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+    // Wagging golden-white tail
+    ctx.fillStyle = "#f2bc5a";
+    ctx.beginPath(); ctx.moveTo(32, 34); ctx.quadraticCurveTo(54, 28, 56, 39); ctx.quadraticCurveTo(44, 44, 30, 42); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fffaf0";
+    ctx.beginPath(); ctx.arc(52, 36, 5, 0, Math.PI * 2); ctx.fill();
+
+    // Sitting golden body
+    ctx.fillStyle = "#f2bc5a";
+    ctx.beginPath();
+    ctx.moveTo(-16, -4); ctx.quadraticCurveTo(22, -4, 34, 18);
+    ctx.quadraticCurveTo(38, 42, 22, 42); ctx.lineTo(-22, 42);
+    ctx.quadraticCurveTo(-28, 22, -16, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Fluffy cream-white chest ruff
+    ctx.fillStyle = "#fffbf2";
+    ctx.beginPath();
+    ctx.moveTo(-18, -6); ctx.quadraticCurveTo(-28, 12, -18, 28);
+    ctx.quadraticCurveTo(-4, 32, 4, 14); ctx.quadraticCurveTo(6, -2, -18, -6); ctx.fill(); ctx.stroke();
+
+    // Front paws
+    ctx.fillStyle = "#fffbf2";
+    ctx.beginPath(); ctx.roundRect(-20, 22, 9, 20, 4); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-8, 24, 9, 18, 4); ctx.fill(); ctx.stroke();
+
+    // Head (rotates smoothly with lookX, lookY in -1..1)
+    const hx = -8 + lookX * 5;
+    const hy = -20 + lookY * 4;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(lookX * 0.14);
+
+    // Floppy ears (shift slightly with parallax)
+    ctx.fillStyle = "#df9d38";
+    ctx.beginPath(); ctx.ellipse(-15 - lookX * 3, -15, 7, 11, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(14 - lookX * 3, -14, 7, 11, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Head base
+    ctx.fillStyle = "#f4bf5e";
+    ctx.beginPath(); ctx.ellipse(0, 0, 19, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // White facial blaze & muzzle (shifts strongly with lookX/lookY for 3D turn illusion)
+    const fx = lookX * 9.5, fy = lookY * 5.5;
+    ctx.fillStyle = "#fffbf2";
+    ctx.beginPath(); ctx.ellipse(fx * 0.7, -3 + fy * 0.5, 4.5, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fx, 5 + fy * 0.7, 9.5, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Eyes with depth parallax
+    ctx.fillStyle = "#1c1814";
+    const eyeSep = 8.5 - Math.abs(lookX) * 2.2;
+    ctx.beginPath(); ctx.arc(fx * 0.85 - eyeSep, -3 + fy * 0.7, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(fx * 0.85 + eyeSep, -3 + fy * 0.7, 2.4, 0, Math.PI * 2); ctx.fill();
+    // Tiny eye catchlights
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(fx * 0.85 - eyeSep + 0.7, -3.7 + fy * 0.7, 0.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(fx * 0.85 + eyeSep + 0.7, -3.7 + fy * 0.7, 0.8, 0, Math.PI * 2); ctx.fill();
+
+    // Nose & happy mouth
+    ctx.fillStyle = "#201b16";
+    ctx.beginPath(); ctx.ellipse(fx * 1.15, 2.5 + fy * 0.85, 3.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#3a2d1c"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(fx * 1.1, 6.2 + fy * 0.85, 3.2, 0.15, Math.PI - 0.15); ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  let lastTs = performance.now();
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000); lastTs = now;
+    const isMob = W < 540;
+    const sc = isMob ? 0.85 : 1.12;
+
+    if (autoOrbit) {
+      const ang = now * 0.0014;
+      ptrX = W * 0.5 + Math.cos(ang) * Math.min(W * 0.36, 240);
+      ptrY = H * 0.48 + Math.sin(ang) * Math.min(H * 0.34, 150);
+    }
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Scene anchors
+    const personX = isMob ? W * 0.42 : W * 0.47;
+    const personY = H * 0.51;
+    const dogX = personX + 86 * sc;
+    const dogY = personY + 74 * sc;
+
+    // Bold editorial typography on the left (matching oiloil.org hero screenshot)
+    ctx.save();
+    ctx.fillStyle = "#161616";
+    ctx.font = "800 " + Math.round((isMob ? 48 : 74) * (sc / 1.12)) + "px -apple-system, BlinkMacSystemFont, Inter, sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    const textRightX = personX - 44 * sc;
+    ctx.fillText("Ideas", textRightX, personY - 22 * sc);
+    ctx.fillText("& Tools.", textRightX + 10 * sc, personY + 42 * sc);
+    ctx.fillStyle = "#9c9c99";
+    ctx.font = "500 " + Math.round(12 * sc) + "px -apple-system, Inter, sans-serif";
+    ctx.fillText("OPEN SOURCE", textRightX - 8 * sc, personY + 96 * sc);
+    ctx.restore();
+
+    // Compute Layer 2 pupil lerp (0.14, clamp +-3.2 / +-2.4)
+    const headScreenX = personX, headScreenY = personY - 56 * sc;
+    const pdx = ptrX - headScreenX, pdy = ptrY - headScreenY;
+    const pDist = Math.hypot(pdx, pdy) || 1;
+    const normP = Math.min(1, pDist / 160);
+    const tEyeX = (pdx / pDist) * 3.2 * normP;
+    const tEyeY = (pdy / pDist) * 2.4 * normP;
+    eyeX += (tEyeX - eyeX) * 0.14;
+    eyeY += (tEyeY - eyeY) * 0.14;
+
+    // Periodic 5.6s blink
+    const blinkCycle = (now % 5600) / 5600;
+    const isBlinking = (blinkCycle > 0.965) || (now < manualBlinkUntil);
+
+    // Compute Layer 3 dog 240-frame SmoothDamp
+    const ddx = ptrX - dogX, ddy = ptrY - (dogY - 20 * sc);
+    const angRad = Math.atan2(ddy, ddx);
+    const deg = ((angRad * 180) / Math.PI + 360) % 360;
+    const targetFrame = Math.round((deg / 360) * 240) % 240;
+    const res = smoothDampCircular(dogFrame, targetFrame, dogVel, 0.11, 460, dt);
+    dogFrame = res.value; dogVel = res.vel;
+
+    const smoothRad = (dogFrame / 240) * Math.PI * 2;
+    const dDist = Math.min(1, Math.hypot(ddx, ddy) / 140);
+    dogLookX += (Math.cos(smoothRad) * dDist - dogLookX) * 0.22;
+    dogLookY += (Math.sin(smoothRad) * dDist - dogLookY) * 0.22;
+
+    // Subtle pointer target indicator
+    if (autoOrbit) {
+      ctx.fillStyle = "rgba(24,24,24,0.12)";
+      ctx.beginPath(); ctx.arc(ptrX, ptrY, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#181818";
+      ctx.beginPath(); ctx.arc(ptrX, ptrY, 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    drawPerson(personX, personY, sc, now, isBlinking);
+    drawDog(dogX, dogY, sc, dogLookX, dogLookY);
+
+    const frameIdx = Math.round(dogFrame) % 240;
+    const col = frameIdx % 16, row = Math.floor(frameIdx / 16);
+    readout.textContent = "視角 " + String(Math.round(deg)).padStart(3, "0") + "° · 240格精靈 #" + String(frameIdx).padStart(3, "0") + " (" + col + "," + row + ")";
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

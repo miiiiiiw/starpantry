@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<link rel="icon" href="data:," />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tony 游標物理與磁吸互動組</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #171717; --muted: #71717a;
+    --orange: #ff7847; --yellow: #ffe259; --receipt: #f6f0e4;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", sans-serif;
+  }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; user-select: none; }
+  .app { width: 100%; height: 100%; display: flex; flex-direction: column; padding: 10px 12px 12px; gap: 10px; }
+  .tabs { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+  .tab { border: 1px solid rgba(0,0,0,0.09); background: #fff; color: var(--muted); font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 5px 10px; border-radius: 999px; cursor: pointer; transition: all 0.16s; white-space: nowrap; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .stage-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
+  .stage-grid.single { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  .cell { position: relative; background: var(--card); border: 1px solid rgba(0,0,0,0.07); border-radius: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .stage-grid.single .cell { display: none; }
+  .stage-grid.single .cell.focus { display: flex; }
+  .cell-label { position: absolute; top: 8px; left: 10px; font-size: 10.5px; color: var(--muted); font-weight: 500; pointer-events: none; z-index: 4; }
+
+  /* 1. Magnetic Force Field Button */
+  canvas#fieldCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .mag-btn {
+    position: relative; z-index: 3; width: 76px; height: 76px; border-radius: 50%; border: none; cursor: pointer;
+    background: linear-gradient(145deg, #e7e7ea, #b6b7bc 52%, #e9e9ec);
+    padding: 7px; box-shadow: 0 10px 24px rgba(0,0,0,0.14), inset 0 1px 1px rgba(255,255,255,0.9);
+    transition: transform 380ms cubic-bezier(0.22, 1.4, 0.36, 1); will-change: transform;
+  }
+  .mag-btn:active { transform: translate3d(var(--tx,0px), var(--ty,0px), 0) scale(0.91, 0.87) !important; transition-duration: 90ms; }
+  .mag-core {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff9b6a, #ff6d38 70%, #d84b1c);
+    box-shadow: inset 0 2px 4px rgba(255,255,255,0.45), inset 0 -3px 6px rgba(150,35,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* 2. Radial Arc Menu */
+  .radial-wrap { position: relative; width: 180px; height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12px; }
+  .radial-main {
+    position: relative; z-index: 4; width: 52px; height: 52px; border-radius: 50%; border: none;
+    background: #171717; color: #fff; font-size: 22px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+    transition: transform 360ms cubic-bezier(0.22, 1.4, 0.36, 1);
+  }
+  .radial-main:active { transform: scale(0.9, 0.86); transition-duration: 85ms; }
+  .radial-main svg { transition: transform 320ms cubic-bezier(0.22, 1.4, 0.36, 1); }
+  .radial-wrap.open .radial-main svg { transform: rotate(45deg); }
+  .quick-pill { margin-top: 7px; font-size: 11px; color: #52525b; background: #f4f4f5; padding: 3px 10px; border-radius: 999px; }
+  .radial-item {
+    position: absolute; bottom: 44px; left: 50%; width: 40px; height: 40px; margin-left: -20px;
+    border-radius: 50%; border: 1px solid rgba(0,0,0,0.08); background: #fff; color: #171717;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.1); opacity: 0; pointer-events: none;
+    transform: translate3d(0, 0, 0) scale(0.4);
+    transition: transform 420ms cubic-bezier(0.22, 1.45, 0.36, 1), opacity 220ms ease;
+  }
+  .radial-wrap.open .radial-item { opacity: 1; pointer-events: auto; transform: translate3d(var(--rx), var(--ry), 0) scale(1); }
+  .radial-item:hover { background: #171717; color: #fff; }
+
+  /* 3. Clap Particle Burst Pill */
+  .clap-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+  .clap-btn {
+    position: relative; z-index: 3; border: none; border-radius: 999px;
+    background: var(--yellow); color: #3d2c08; padding: 12px 22px;
+    display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(234,179,8,0.28);
+    transition: transform 320ms cubic-bezier(0.22, 1.5, 0.36, 1);
+  }
+  .clap-btn.pop { transform: scale(1.12, 0.9); }
+  .clap-btn:active { transform: scale(0.9, 0.86); transition-duration: 75ms; }
+  .particle { position: absolute; left: 50%; top: 50%; pointer-events: none; z-index: 2; border-radius: 999px; }
+
+  /* 4. Daybreak Coffee Tip Receipt */
+  .receipt {
+    width: 248px; max-width: calc(100% - 20px); background: var(--receipt);
+    border: 1px solid rgba(120,98,64,0.16); border-radius: 10px;
+    padding: 12px 14px; font-family: ui-monospace, Menlo, monospace; color: #362e23;
+    box-shadow: 0 6px 18px rgba(80,60,30,0.08);
+  }
+  .rc-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; padding-bottom: 7px; border-bottom: 1.5px dashed rgba(100,82,56,0.28); }
+  .rc-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 7px 0; border-bottom: 1.5px dashed rgba(100,82,56,0.22); }
+  .rc-tip-lbl { font-size: 10.5px; color: #7a6d59; margin: 8px 0 6px; }
+  .seg-track { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); background: #e5ddd0; border-radius: 999px; padding: 3px; }
+  .seg-pill {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(25% - 1.5px);
+    background: #fff; border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    transition: transform 380ms cubic-bezier(0.22, 1.38, 0.36, 1);
+  }
+  .seg-btn { position: relative; z-index: 2; border: none; background: transparent; font-family: inherit; font-size: 11px; font-weight: 600; color: #5b5040; padding: 5px 0; cursor: pointer; }
+  .seg-btn.active { color: #1c1710; }
+  .rc-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 9px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 600px) {
+    .tab { font-size: 10px; padding: 4px 8px; }
+    .stage-grid:not(.single) { gap: 7px; }
+    .receipt { padding: 9px 10px; }
+    .clap-btn { padding: 9px 16px; font-size: 15px; }
+    .mag-btn { width: 62px; height: 62px; padding: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tabs">
+    <button class="tab active" data-view="all">2×2 總覽</button>
+    <button class="tab" data-view="mag">磁力力場</button>
+    <button class="tab" data-view="rad">放射選單</button>
+    <button class="tab" data-view="clap">拍手爆裂</button>
+    <button class="tab" data-view="tip">小費滑塊</button>
+  </div>
+
+  <div class="stage-grid" id="stageGrid">
+    <!-- 1. Magnetic Force Field Button -->
+    <div class="cell" id="cellMag">
+      <span class="cell-label">磁力力場鈕</span>
+      <canvas id="fieldCanvas"></canvas>
+      <button class="mag-btn" id="magBtn" aria-label="磁力按鈕">
+        <div class="mag-core">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4a1606" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v7a6 6 0 0 0 12 0V5"/><path d="M6 5h3v7a3 3 0 0 0 6 0V5h3"/><path d="M6 9h3M15 9h3"/></svg>
+        </div>
+      </button>
+    </div>
+
+    <!-- 2. Radial Arc Menu -->
+    <div class="cell" id="cellRad">
+      <span class="cell-label">放射弧形選單</span>
+      <div class="radial-wrap open" id="radialWrap">
+        <button class="radial-item" style="--rx:-64px;--ry:-26px;transition-delay:0ms" title="Mail">✉</button>
+        <button class="radial-item" style="--rx:-28px;--ry:-62px;transition-delay:45ms" title="Star">★</button>
+        <button class="radial-item" style="--rx:28px;--ry:-62px;transition-delay:90ms" title="Share">↗</button>
+        <button class="radial-item" style="--rx:64px;--ry:-26px;transition-delay:135ms" title="Link">⛓</button>
+        <button class="radial-main" id="radialMain" aria-label="展開選單">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <div class="quick-pill" id="quickLabel">Quick</div>
+      </div>
+    </div>
+
+    <!-- 3. Clap Particle Burst -->
+    <div class="cell" id="cellClap">
+      <span class="cell-label">拍手爆裂膠囊</span>
+      <div class="clap-wrap" id="clapWrap">
+        <button class="clap-btn" id="clapBtn">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2a8 8 0 0 1-6.5-3.4L3 14a2 2 0 0 1 3-2.6L8 13"/></svg>
+          <span id="clapCount">130</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. Daybreak Coffee Tip Slider -->
+    <div class="cell" id="cellTip">
+      <span class="cell-label">小費滑動底塊</span>
+      <div class="receipt">
+        <div class="rc-head"><span>☕ Daybreak Coffee</span><span>#042</span></div>
+        <div class="rc-row"><span>Subtotal</span><span>$18.00</span></div>
+        <div class="rc-tip-lbl">Add a tip</div>
+        <div class="seg-track" id="segTrack">
+          <div class="seg-pill" id="segPill" style="transform:translateX(200%)"></div>
+          <button class="seg-btn" data-i="0" data-p="0">0%</button>
+          <button class="seg-btn" data-i="1" data-p="10">10%</button>
+          <button class="seg-btn active" data-i="2" data-p="15">15%</button>
+          <button class="seg-btn" data-i="3" data-p="20">20%</button>
+        </div>
+        <div class="rc-total"><span>Total</span><span id="totalVal">$20.70</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const stageGrid = document.getElementById("stageGrid");
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+  const cells = { mag: document.getElementById("cellMag"), rad: document.getElementById("cellRad"), clap: document.getElementById("cellClap"), tip: document.getElementById("cellTip") };
+  function setView(v) {
+    tabs.forEach(t => t.classList.toggle("active", t.dataset.view === v));
+    if (v === "all") {
+      stageGrid.classList.remove("single");
+      Object.values(cells).forEach(c => c.classList.remove("focus"));
+    } else {
+      stageGrid.classList.add("single");
+      Object.entries(cells).forEach(([k, c]) => c.classList.toggle("focus", k === v));
+    }
+    resizeField();
+  }
+  tabs.forEach(t => t.addEventListener("click", () => setView(t.dataset.view)));
+
+  // --- 1. Magnetic Force Field ---
+  const cellMag = cells.mag, fieldCanvas = document.getElementById("fieldCanvas"), fctx = fieldCanvas.getContext("2d");
+  const magBtn = document.getElementById("magBtn");
+  let fw = 300, fh = 200, mx = -999, my = -999, shockR = 0, shockA = 0;
+  function resizeField() {
+    const r = cellMag.getBoundingClientRect();
+    fw = Math.max(100, r.width); fh = Math.max(100, r.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fieldCanvas.width = Math.round(fw * dpr); fieldCanvas.height = Math.round(fh * dpr);
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeField); resizeField();
+  if (window.innerWidth < 460) setView("mag");
+  cellMag.addEventListener("pointermove", (e) => {
+    const r = cellMag.getBoundingClientRect();
+    mx = e.clientX - r.left; my = e.clientY - r.top;
+    const dx = ((mx - fw * 0.5) / (fw * 0.5)) * 16;
+    const dy = ((my - fh * 0.5) / (fh * 0.5)) * 16;
+    magBtn.style.setProperty("--tx", dx.toFixed(1) + "px");
+    magBtn.style.setProperty("--ty", dy.toFixed(1) + "px");
+    magBtn.style.transform = "translate3d(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px, 0)";
+  });
+  cellMag.addEventListener("pointerleave", () => {
+    mx = -999; my = -999;
+    magBtn.style.setProperty("--tx", "0px"); magBtn.style.setProperty("--ty", "0px");
+    magBtn.style.transform = "translate3d(0,0,0)";
+  });
+  magBtn.addEventListener("click", () => { shockR = 24; shockA = 0.85; });
+
+  function drawField() {
+    fctx.clearRect(0, 0, fw, fh);
+    const cx = fw * 0.5, cy = fh * 0.5;
+    const tx = mx > -500 ? mx : cx, ty = my > -500 ? my : cy;
+    const gap = 16;
+    for (let y = gap * 0.5; y < fh; y += gap) {
+      for (let x = gap * 0.5; x < fw; x += gap) {
+        const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+        const prox = Math.max(0, 1 - d / 135);
+        const len = 2.6 + prox * 5.2;
+        const rCol = Math.round(180 + prox * 75), gCol = Math.round(180 - prox * 70), bCol = Math.round(185 - prox * 130);
+        fctx.strokeStyle = "rgba(" + rCol + "," + gCol + "," + bCol + "," + (0.28 + prox * 0.68).toFixed(2) + ")";
+        fctx.lineWidth = 1 + prox * 0.8;
+        fctx.beginPath();
+        fctx.moveTo(x - Math.cos(ang) * len * 0.5, y - Math.sin(ang) * len * 0.5);
+        fctx.lineTo(x + Math.cos(ang) * len * 0.5, y + Math.sin(ang) * len * 0.5);
+        fctx.stroke();
+      }
+    }
+    if (shockA > 0.02) {
+      shockR += 5.5; shockA *= 0.91;
+      fctx.strokeStyle = "rgba(255,120,71," + shockA.toFixed(2) + ")";
+      fctx.lineWidth = 2;
+      fctx.beginPath(); fctx.arc(cx, cy, shockR, 0, Math.PI * 2); fctx.stroke();
+    }
+    requestAnimationFrame(drawField);
+  }
+  requestAnimationFrame(drawField);
+
+  // --- 2. Radial Arc Menu ---
+  const radialWrap = document.getElementById("radialWrap");
+  const quickLabel = document.getElementById("quickLabel");
+  document.getElementById("radialMain").addEventListener("click", () => radialWrap.classList.toggle("open"));
+  radialWrap.querySelectorAll(".radial-item").forEach(btn => {
+    btn.addEventListener("click", () => { quickLabel.textContent = btn.title; radialWrap.classList.remove("open"); });
+  });
+
+  // --- 3. Clap Particle Burst ---
+  const clapWrap = document.getElementById("clapWrap"), clapBtn = document.getElementById("clapBtn"), clapCountEl = document.getElementById("clapCount");
+  let clapCount = 130;
+  const BURST_COLS = ["#ff7847", "#ffe259", "#ff9e7a", "#f59e0b", "#fb7185"];
+  clapBtn.addEventListener("click", () => {
+    clapCount++; clapCountEl.textContent = String(clapCount);
+    clapBtn.classList.remove("pop"); void clapBtn.offsetWidth; clapBtn.classList.add("pop");
+    setTimeout(() => clapBtn.classList.remove("pop"), 140);
+    for (let i = 0; i < 12; i++) {
+      const p = document.createElement("span");
+      p.className = "particle";
+      const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const dist = 48 + Math.random() * 28;
+      const isDash = i % 2 === 0;
+      p.style.width = isDash ? "9px" : "5px";
+      p.style.height = isDash ? "3px" : "5px";
+      p.style.background = BURST_COLS[i % BURST_COLS.length];
+      p.style.transform = "translate(-50%,-50%) rotate(" + (ang * 180 / Math.PI) + "deg)";
+      p.style.transition = "transform 480ms cubic-bezier(0.16, 1, 0.3, 1), opacity 480ms ease";
+      clapWrap.appendChild(p);
+      requestAnimationFrame(() => {
+        p.style.transform = "translate(calc(-50% + " + (Math.cos(ang) * dist).toFixed(1) + "px), calc(-50% + " + (Math.sin(ang) * dist).toFixed(1) + "px)) rotate(" + (ang * 180 / Math.PI) + "deg) scale(0.4)";
+        p.style.opacity = "0";
+      });
+      setTimeout(() => p.remove(), 520);
+    }
+  });
+
+  // --- 4. Daybreak Coffee Tip Slider ---
+  const segPill = document.getElementById("segPill"), totalVal = document.getElementById("totalVal");
+  const segBtns = Array.from(document.querySelectorAll(".seg-btn"));
+  segBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.i), pct = Number(btn.dataset.p);
+      segBtns.forEach(b => b.classList.toggle("active", b === btn));
+      segPill.style.transform = "translateX(" + (idx * 100) + "%)";
+      totalVal.textContent = "$" + (18 * (1 + pct / 100)).toFixed(2);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<link rel="icon" href="data:," />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Val d'Orcia 弧形接縫換張＋雙眼游標＋像素軌跡</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ededee; --ink: #161615; --muted: #6e6e6b;
+    --serif: Georgia, "Times New Roman", "Noto Serif TC", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", sans-serif;
+  }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; user-select: none; }
+  .stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .stage.custom-cursor { cursor: none; }
+  canvas#photoCanvas { display: block; box-shadow: 0 10px 34px rgba(0,0,0,0.08); touch-action: pan-y; }
+  .counter-left { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--ink); pointer-events: none; z-index: 4; }
+  .counter-left .line { width: 1px; height: 20px; background: #a8a8a5; }
+  .caption-right { position: absolute; top: 24px; right: 20px; width: 165px; pointer-events: none; z-index: 4; }
+  .cap-title { font-family: var(--serif); font-size: 16px; margin-bottom: 4px; }
+  .cap-sub { font-size: 10.5px; color: var(--muted); line-height: 1.5; }
+  .v3-pointer { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 30; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.92); backdrop-filter: blur(8px); border: 1px solid rgba(22,22,21,0.14); border-radius: 999px; padding: 4px 10px 4px 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.1); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); opacity: 0; transition: opacity 0.2s ease; will-change: transform; }
+  .v3-pointer.show { opacity: 1; }
+  .v3-pointer[data-hold="1"] { opacity: 0 !important; }
+  .v3-pointer-eyes { display: flex; gap: 2px; align-items: center; }
+  .eye { width: 11px; height: 11px; border-radius: 50%; border: 1.2px solid var(--ink); background: #fff; position: relative; overflow: hidden; }
+  .pupil { width: 4.5px; height: 4.5px; border-radius: 50%; background: var(--ink); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .dir-wrap { position: relative; width: 34px; height: 16px; overflow: hidden; }
+  .face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2px; font-weight: 500; transition: opacity 0.22s ease, transform 0.22s ease; }
+  .v3-pointer[data-dir="on"] .face-back { opacity: 0; transform: translateX(10px); }
+  .v3-pointer[data-dir="on"] .face-on { opacity: 1; transform: translateX(0); }
+  .v3-pointer[data-dir="back"] .face-on { opacity: 0; transform: translateX(-10px); }
+  .v3-pointer[data-dir="back"] .face-back { opacity: 1; transform: translateX(0); }
+  .controls { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.88); backdrop-filter: blur(10px); border: 1px solid rgba(20,20,19,0.1); border-radius: 999px; padding: 4px 6px; z-index: 20; max-width: calc(100vw - 16px); box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+  .btn { border: none; background: transparent; color: var(--ink); font-family: var(--sans); font-size: 11px; font-weight: 500; padding: 5px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background 0.16s, color 0.16s; }
+  .btn:hover { background: rgba(20,20,19,0.07); }
+  .btn.active { background: var(--ink); color: #fff; }
+  .sep { width: 1px; height: 14px; background: rgba(20,20,19,0.14); flex-shrink: 0; }
+  @media (max-width: 600px) {
+    .caption-right { top: 10px; right: 12px; left: 12px; width: auto; text-align: center; }
+    .cap-title { font-size: 14px; }
+    .cap-sub { font-size: 10px; }
+    .counter-left { left: 8px; }
+    .btn { font-size: 10.5px; padding: 5px 7px; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="counter-left"><span id="curNum">01</span><span class="line"></span><span>04</span></div>
+  <div class="caption-right"><div class="cap-title" id="capTitle">Cypress Light</div><div class="cap-sub" id="capSub">Val d'Orcia · 弧形接縫 0.85s</div></div>
+  <canvas id="photoCanvas"></canvas>
+  <div class="v3-pointer" id="pointer" data-dir="on" data-hold="0">
+    <div class="v3-pointer-eyes"><div class="eye"><div class="pupil" id="pL"></div></div><div class="eye"><div class="pupil" id="pR"></div></div></div>
+    <div class="dir-wrap"><div class="face face-on"><span id="nextNum">02</span><span>→</span></div><div class="face face-back"><span>←</span><span id="prevNum">04</span></div></div>
+  </div>
+  <div class="controls">
+    <button class="btn" id="btnPrev">← 上一張</button>
+    <button class="btn" id="btnNext">下一張 →</button>
+    <span class="sep"></span>
+    <button class="btn active" id="btnTrail">像素軌跡：開</button>
+  </div>
+</div>
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const canvas = document.getElementById("photoCanvas");
+  const ctx = canvas.getContext("2d");
+  const pointerEl = document.getElementById("pointer");
+  const pL = document.getElementById("pL"), pR = document.getElementById("pR");
+  const curNumEl = document.getElementById("curNum"), nextNumEl = document.getElementById("nextNum"), prevNumEl = document.getElementById("prevNum");
+  const capTitleEl = document.getElementById("capTitle"), capSubEl = document.getElementById("capSub");
+  const btnTrail = document.getElementById("btnTrail");
+  const PHOTOS_META = [
+    { num: "01", title: "Cypress Light", sub: "Val d'Orcia, Tuscany · 145mm f/4", kind: "cypress" },
+    { num: "02", title: "Misty Pines", sub: "Monte Amiata Fog · 200mm f/5.6", kind: "mist" },
+    { num: "03", title: "Siena Ridge", sub: "Crete Senesi Dusk · 85mm f/2.8", kind: "dawn" },
+    { num: "04", title: "Cypress Road", sub: "San Quirico Alley · 50mm f/2", kind: "road" }
+  ];
+  function makePhoto(kind, w, h) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    if (kind === "cypress") {
+      const sg = g.createLinearGradient(0, 0, 0, h * 0.48); sg.addColorStop(0, "#9fa8ae"); sg.addColorStop(1, "#dce0df");
+      g.fillStyle = sg; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 10; i++) {
+        const cx = (i * 0.13 + 0.05) * w, cy = h * (0.08 + (i % 3) * 0.08), rx = w * (0.2 + (i % 4) * 0.08);
+        const cg = g.createRadialGradient(cx, cy, 4, cx, cy, rx);
+        cg.addColorStop(0, i % 2 ? "rgba(255,255,255,0.65)" : "rgba(90,98,104,0.32)"); cg.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = cg; g.beginPath(); g.ellipse(cx, cy, rx, h * 0.07, 0, 0, Math.PI * 2); g.fill();
+      }
+      [{ y: 0.37, col: "#4a5a52", amp: 0.035, ph: 0.5 }, { y: 0.47, col: "#697458", amp: 0.04, ph: 2.1 }, { y: 0.57, col: "#9b874a", amp: 0.03, ph: 3.8 }, { y: 0.67, col: "#4f482b", amp: 0.045, ph: 1.2 }].forEach(hl => {
+        g.fillStyle = hl.col; g.beginPath(); g.moveTo(0, h);
+        for (let x = 0; x <= w; x += 4) g.lineTo(x, h * hl.y + Math.sin((x / w) * 5 + hl.ph) * h * hl.amp + Math.cos((x / w) * 10) * h * 0.01);
+        g.lineTo(w, h); g.closePath(); g.fill();
+      });
+      const gg = g.createRadialGradient(w * 0.56, h * 0.56, 6, w * 0.56, h * 0.56, w * 0.45);
+      gg.addColorStop(0, "rgba(222, 194, 96, 0.55)"); gg.addColorStop(1, "rgba(222, 194, 96, 0)");
+      g.fillStyle = gg; g.fillRect(0, h * 0.35, w, h * 0.45);
+      const vx = w * 0.5, vy = h * 0.64;
+      g.fillStyle = "#6c4230"; g.fillRect(vx - w * 0.075, vy - h * 0.04, w * 0.15, h * 0.042);
+      g.fillStyle = "#1b2016";
+      for (let t = -4; t <= 4; t++) { const tx = vx + t * w * 0.026, th = h * (0.065 + (Math.abs(t) % 3) * 0.022); g.beginPath(); g.ellipse(tx, vy - th * 0.45, w * 0.012, th * 0.55, 0, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = "#181c12"; g.beginPath(); g.moveTo(0, h); g.quadraticCurveTo(w * 0.25, h * 0.72, w * 0.55, h * 0.88); g.quadraticCurveTo(w * 0.82, h * 0.76, w, h * 0.86); g.lineTo(w, h); g.closePath(); g.fill();
+    } else if (kind === "mist") {
+      const sg = g.createLinearGradient(0, 0, 0, h); sg.addColorStop(0, "#cfd2cf"); sg.addColorStop(0.45, "#c4c7c3"); sg.addColorStop(1, "#121614");
+      g.fillStyle = sg; g.fillRect(0, 0, w, h);
+      for (let layer = 0; layer < 4; layer++) {
+        const baseY = h * (0.56 + layer * 0.09), alpha = 0.24 + layer * 0.24;
+        g.fillStyle = "rgba(16, 20, 18, " + alpha.toFixed(2) + ")";
+        const count = 26 + layer * 8;
+        for (let i = 0; i < count; i++) {
+          const tx = (i / (count - 1)) * w + Math.sin(i * 7 + layer) * 8, th = h * (0.12 + ((i * 37 + layer * 19) % 10) * 0.02);
+          g.beginPath(); g.moveTo(tx - w * 0.032, h); g.lineTo(tx, baseY - th); g.lineTo(tx + w * 0.032, h); g.closePath(); g.fill();
+        }
+        const fg = g.createLinearGradient(0, baseY - h * 0.2, 0, baseY + h * 0.14);
+        fg.addColorStop(0, "rgba(206,209,206,0.52)"); fg.addColorStop(1, "rgba(206,209,206,0)");
+        g.fillStyle = fg; g.fillRect(0, baseY - h * 0.22, w, h * 0.36);
+      }
+    } else if (kind === "dawn") {
+      const sg = g.createLinearGradient(0, 0, 0, h * 0.6); sg.addColorStop(0, "#4e5d6b"); sg.addColorStop(0.55, "#c99b76"); sg.addColorStop(1, "#f2d9b4");
+      g.fillStyle = sg; g.fillRect(0, 0, w, h);
+      const sun = g.createRadialGradient(w * 0.62, h * 0.44, 4, w * 0.62, h * 0.44, w * 0.35);
+      sun.addColorStop(0, "rgba(255,244,210,0.92)"); sun.addColorStop(1, "rgba(255,210,140,0)");
+      g.fillStyle = sun; g.fillRect(0, 0, w, h * 0.7);
+      ["#6b5040", "#48372e", "#241c18"].forEach((col, i) => {
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, h);
+        for (let x = 0; x <= w; x += 4) g.lineTo(x, h * (0.5 + i * 0.14) + Math.sin(x / w * 4.5 + i * 2) * h * 0.045);
+        g.lineTo(w, h); g.closePath(); g.fill();
+      });
+    } else {
+      const sg = g.createLinearGradient(0, 0, 0, h * 0.5); sg.addColorStop(0, "#8d9fa8"); sg.addColorStop(1, "#dfe4e3");
+      g.fillStyle = sg; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#5c6b4e"; g.fillRect(0, h * 0.46, w, h * 0.54);
+      g.fillStyle = "#d7ccb2"; g.beginPath(); g.moveTo(w * 0.46, h * 0.46); g.lineTo(w * 0.54, h * 0.46); g.lineTo(w * 0.78, h); g.lineTo(w * 0.22, h); g.closePath(); g.fill();
+      g.fillStyle = "#1b2217";
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7, y = h * (0.48 + t * t * 0.48), spread = w * (0.06 + t * t * 0.28), sz = h * (0.04 + t * 0.11);
+        g.beginPath(); g.ellipse(w * 0.5 - spread, y - sz * 0.5, sz * 0.18, sz * 0.6, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(w * 0.5 + spread, y - sz * 0.5, sz * 0.18, sz * 0.6, 0, 0, Math.PI * 2); g.fill();
+      }
+    }
+    return c;
+  }
+
+  let cw = 320, ch = 420, photos = [];
+  function resize() {
+    const W = window.innerWidth, H = window.innerHeight, isMob = W < 540;
+    ch = isMob ? Math.min(H - 130, 340) : Math.min(H - 96, 420);
+    cw = Math.min(W - 40, Math.round(ch * 0.76));
+    ch = Math.round(cw / 0.76);
+    canvas.width = cw; canvas.height = ch; canvas.style.width = cw + "px"; canvas.style.height = ch + "px";
+    photos = PHOTOS_META.map(m => makePhoto(m.kind, cw, ch));
+  }
+  window.addEventListener("resize", resize); resize();
+
+  let currentIdx = 0, nextIdx = 0, dir = 1, transActive = false, transStart = 0;
+  const DURATION = 850;
+  function stepBlend(t) {
+    let u = t;
+    for (let i = 0; i < 6; i++) {
+      const iu = 1 - u;
+      const x = 3 * iu * iu * u * 0.2 + 3 * iu * u * u * 0.25 + u * u * u;
+      const dx = 3 * iu * iu * 0.2 + 6 * iu * u * 0.05 + 3 * u * u * 0.75;
+      if (Math.abs(dx) < 1e-5) break;
+      u = Math.max(0, Math.min(1, u - (x - t) / dx));
+    }
+    const iu = 1 - u;
+    return 3 * iu * iu * u * 0.1 + 3 * iu * u * u + u * u * u;
+  }
+  function updateLabels(idx) {
+    const m = PHOTOS_META[idx];
+    curNumEl.textContent = m.num; capTitleEl.textContent = m.title; capSubEl.textContent = m.sub;
+    nextNumEl.textContent = PHOTOS_META[(idx + 1) % PHOTOS_META.length].num;
+    prevNumEl.textContent = PHOTOS_META[(idx - 1 + PHOTOS_META.length) % PHOTOS_META.length].num;
+  }
+  updateLabels(0);
+  function triggerStep(stepDir) {
+    if (transActive) currentIdx = nextIdx;
+    dir = stepDir; nextIdx = (currentIdx + dir + PHOTOS_META.length) % PHOTOS_META.length;
+    transActive = true; transStart = performance.now(); updateLabels(nextIdx);
+  }
+  document.getElementById("btnNext").addEventListener("click", () => triggerStep(1));
+  document.getElementById("btnPrev").addEventListener("click", () => triggerStep(-1));
+  let lastKeyTs = 0;
+  window.addEventListener("keydown", (e) => {
+    const now = performance.now(); if (e.repeat && now - lastKeyTs < 800) return;
+    if (e.key === "ArrowRight") { lastKeyTs = now; triggerStep(1); }
+    if (e.key === "ArrowLeft") { lastKeyTs = now; triggerStep(-1); }
+  });
+  let lastWheel = 0;
+  stage.addEventListener("wheel", (e) => {
+    const now = performance.now(); if (now - lastWheel < 420) return;
+    if (Math.abs(e.deltaY) + Math.abs(e.deltaX) > 12) { lastWheel = now; triggerStep((e.deltaY + e.deltaX) > 0 ? 1 : -1); }
+  }, { passive: true });
+
+  let trailEnabled = true;
+  btnTrail.addEventListener("click", () => {
+    trailEnabled = !trailEnabled; btnTrail.classList.toggle("active", trailEnabled);
+    btnTrail.textContent = trailEnabled ? "像素軌跡：開" : "像素軌跡：關";
+  });
+  const trailPts = []; let px = -100, py = -100, vx = 0, vy = 0, eyeX = 0, eyeY = 0;
+  stage.addEventListener("pointerenter", () => { stage.classList.add("custom-cursor"); pointerEl.classList.add("show"); });
+  stage.addEventListener("pointerleave", () => { stage.classList.remove("custom-cursor"); pointerEl.classList.remove("show"); });
+  stage.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    const nx = e.clientX, ny = e.clientY;
+    vx = nx - (px < 0 ? nx : px); vy = ny - (py < 0 ? ny : py); px = nx; py = ny;
+    pointerEl.style.transform = "translate3d(" + (px + 14) + "px, " + (py - 14) + "px, 0)";
+    pointerEl.dataset.dir = (px >= window.innerWidth * 0.48) ? "on" : "back";
+    const r = canvas.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    if (cx >= 0 && cx <= cw && cy >= 0 && cy <= ch) { trailPts.push({ x: cx, y: cy, life: 1.0 }); if (trailPts.length > 26) trailPts.shift(); }
+  });
+  let downX = 0, downTs = 0;
+  canvas.addEventListener("pointerdown", (e) => { downX = e.clientX; downTs = performance.now(); pointerEl.dataset.hold = "1"; });
+  window.addEventListener("pointerup", (e) => {
+    pointerEl.dataset.hold = "0"; if (downTs === 0) return;
+    const dx = e.clientX - downX, dt = performance.now() - downTs; downTs = 0;
+    if (Math.abs(dx) > 36) triggerStep(dx < 0 ? 1 : -1);
+    else if (dt < 380 && e.target === canvas) triggerStep(e.clientX >= window.innerWidth * 0.48 ? 1 : -1);
+  });
+  function cellHash(gx, gy) { const s = Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453; return s - Math.floor(s); }
+
+  function render(now) {
+    const targetEX = Math.max(-2.6, Math.min(2.6, vx * 0.28 + (pointerEl.dataset.dir === "on" ? 0.9 : -0.9)));
+    const targetEY = Math.max(-2.4, Math.min(2.4, vy * 0.28));
+    eyeX += (targetEX - eyeX) * 0.2; eyeY += (targetEY - eyeY) * 0.2; vx *= 0.82; vy *= 0.82;
+    const tStr = "translate(calc(-50% + " + eyeX.toFixed(2) + "px), calc(-50% + " + eyeY.toFixed(2) + "px))";
+    pL.style.transform = tStr; pR.style.transform = tStr;
+    ctx.clearRect(0, 0, cw, ch);
+    if (!transActive) { ctx.drawImage(photos[currentIdx], 0, 0); } else {
+      const rawP = Math.min(1, (now - transStart) / DURATION), p = stepBlend(rawP);
+      const bulge = Math.sin(rawP * Math.PI) * (cw * 0.16) * (dir > 0 ? -1 : 1);
+      const baseSeam = dir > 0 ? cw * (1 - p) : cw * p;
+      const seamAmt = Math.sin(rawP * Math.PI) * 14, blurShift = Math.sin(rawP * Math.PI) * 7;
+      const oldImg = photos[currentIdx], newImg = photos[nextIdx];
+      ctx.drawImage(newImg, 0, 0);
+      for (let y = 0; y < ch; y += 3) {
+        const v = (y / ch) * 2 - 1, seamX = baseSeam + bulge * (1 - v * v);
+        ctx.save(); ctx.beginPath();
+        if (dir > 0) ctx.rect(0, y, Math.max(0, seamX), 3.5); else ctx.rect(Math.min(cw, seamX), y, Math.max(0, cw - seamX), 3.5);
+        ctx.clip();
+        const warp = dir * seamAmt * 0.45;
+        ctx.drawImage(oldImg, warp, y, cw, 3.5, 0, y, cw, 3.5);
+        if (blurShift > 0.6) { ctx.globalAlpha = 0.28; ctx.drawImage(oldImg, warp - blurShift, y, cw, 3.5, 0, y, cw, 3.5); ctx.drawImage(oldImg, warp + blurShift, y, cw, 3.5, 0, y, cw, 3.5); }
+        ctx.restore();
+        if (seamX > 2 && seamX < cw - 2) { ctx.fillStyle = "rgba(255, 110, 90, 0.14)"; ctx.fillRect(seamX - 2, y, 2, 3); ctx.fillStyle = "rgba(80, 220, 255, 0.14)"; ctx.fillRect(seamX + 1, y, 2, 3); }
+      }
+      if (rawP >= 1) { transActive = false; currentIdx = nextIdx; }
+    }
+    if (trailEnabled && trailPts.length > 0) {
+      for (let i = trailPts.length - 1; i >= 0; i--) { trailPts[i].life -= 0.032; if (trailPts[i].life <= 0) trailPts.splice(i, 1); }
+      const block = 12;
+      for (let gy = 0; gy < ch; gy += block) {
+        for (let gx = 0; gx < cw; gx += block) {
+          let reach = 0; const cx = gx + 6, cy = gy + 6;
+          for (let k = 0; k < trailPts.length; k++) {
+            const pt = trailPts[k], dx = cx - pt.x, dy = cy - pt.y, d2 = dx * dx + dy * dy;
+            if (d2 > 6400) continue;
+            const r = Math.exp(-d2 / 2600) * pt.life; if (r > reach) reach = r;
+          }
+          const thresh = 0.18 + cellHash(gx / block, gy / block) * 0.6;
+          if (reach > thresh) {
+            const strong = reach > 0.66, sz = strong ? 24 : 12;
+            const sx = strong ? Math.floor(gx / 24) * 24 : gx, sy = strong ? Math.floor(gy / 24) * 24 : gy;
+            const a = Math.min(0.75, (reach - thresh) * 1.4);
+            ctx.fillStyle = strong ? ("rgba(199, 243, 107, " + (a * 0.72).toFixed(2) + ")") : ("rgba(22, 26, 18, " + (a * 0.48).toFixed(2) + ")");
+            ctx.fillRect(sx, sy, sz - 1, sz - 1);
+            if (!strong && cellHash(gx, gy) > 0.55) { ctx.fillStyle = "rgba(199, 243, 107, " + (a * 0.55).toFixed(2) + ")"; ctx.fillRect(sx + 2, sy + 2, sz - 5, sz - 5); }
+          }
+        }
+      }
+    }
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

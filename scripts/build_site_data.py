@@ -30,6 +30,12 @@ DEMO_MAP = {
     "2026-12-18-tony-motion-tactile-skeuomorphic-ui": "demos/2026-12-18-tony-motion-tactile-skeuomorphic-ui.html",
     "2026-12-18-tony-motion-optical-lens-texture": "demos/2026-12-18-tony-motion-optical-lens-texture.html",
     "2026-12-20-oiloil-article-transition-ui": "demos/2026-12-20-oiloil-article-transition-ui.html",
+    "2026-12-25-val-dorcia-intro-gather-ui": "demos/2026-12-25-val-dorcia-intro-gather-ui.html",
+    "2026-12-25-val-dorcia-curved-step-cursor-ui": "demos/2026-12-25-val-dorcia-curved-step-cursor-ui.html",
+    "2026-12-25-val-dorcia-field-notes-paint-texture": "demos/2026-12-25-val-dorcia-field-notes-paint-texture.html",
+    "2026-12-24-impermanence-interactive-explainer-ui": "demos/2026-12-24-impermanence-interactive-explainer-ui.html",
+    "2026-12-20-oiloil-hero-gaze-ui": "demos/2026-12-20-oiloil-hero-gaze-ui.html",
+    "2026-12-18-tony-motion-pointer-physics-ui": "demos/2026-12-18-tony-motion-pointer-physics-ui.html",
 }
 
 

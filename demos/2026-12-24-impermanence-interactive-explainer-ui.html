@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<link rel="icon" href="data:," />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Impermanence 互動機制解說圖</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0c0c;
+    --panel: #111313;
+    --ink: #f0efed;
+    --muted: #787774;
+    --formula: #b9b7b5;
+    --mint: #4ebe96;
+    --rose: #e8607a;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", sans-serif;
+  }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--mono); -webkit-font-smoothing: antialiased; user-select: none; }
+  .app { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 20px 14px; }
+  .top-tabs { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; z-index: 5; }
+  .tab { border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); color: var(--muted); font-family: var(--sans); font-size: 11px; padding: 5px 10px; border-radius: 999px; cursor: pointer; transition: all 0.18s; white-space: nowrap; }
+  .tab:hover { color: var(--ink); border-color: rgba(255,255,255,0.22); }
+  .tab.active { background: rgba(78,190,150,0.16); color: var(--mint); border-color: rgba(78,190,150,0.45); }
+  .grid { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 20px; min-height: 0; max-width: 860px; width: 100%; margin: 0 auto; }
+  .viz-wrap { position: relative; width: 100%; height: 100%; max-height: 360px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  canvas#viz { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .code-col { display: flex; flex-direction: column; gap: 18px; padding: 8px 6px; }
+  .file-header { font-size: 12.5px; color: #5f605d; letter-spacing: 0.01em; }
+  .formula-block { font-size: 14px; line-height: 1.75; color: var(--formula); white-space: pre-wrap; word-break: break-word; }
+  .readout-block { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .readout-row { display: flex; align-items: baseline; gap: 12px; }
+  .r-label { color: var(--muted); min-width: 68px; }
+  .r-val { color: #fff; font-weight: 600; }
+  .r-val.mint { color: var(--mint); }
+  .r-val.rose { color: var(--rose); }
+  .prompt-line { font-size: 12.5px; color: #676865; display: flex; align-items: center; gap: 8px; }
+  .dot-live { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); opacity: 0.85; }
+  .dot-live.auto { background: #777; }
+  @media (max-width: 640px) {
+    .app { padding: 10px 12px 12px; }
+    .grid { grid-template-columns: 1fr; grid-template-rows: 1.15fr auto; gap: 8px; }
+    .viz-wrap { max-height: 245px; }
+    .code-col { gap: 8px; padding: 2px 4px; }
+    .file-header { font-size: 11px; }
+    .formula-block { font-size: 12px; line-height: 1.5; }
+    .readout-block { flex-direction: row; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; }
+    .r-label { min-width: auto; }
+    .prompt-line { font-size: 11px; }
+    .tab { font-size: 10.5px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-tabs">
+    <button class="tab active" data-mode="paddle">02 控球角度</button>
+    <button class="tab" data-mode="nudge">03 偏向修正</button>
+    <button class="tab" data-mode="powerdown">08 負面道具吸引</button>
+  </div>
+  <div class="grid">
+    <div class="viz-wrap" id="vizWrap"><canvas id="viz"></canvas></div>
+    <div class="code-col">
+      <div class="file-header" id="fileHeader">engine.ts · the ball leaves the paddle</div>
+      <div class="formula-block" id="formulaBlock">offset = (ball.x - paddle.x) / half
+angle  = offset × 58° + drift</div>
+      <div class="readout-block" id="readoutBlock">
+        <div class="readout-row"><span class="r-label">offset</span><span class="r-val" id="val1">0.00</span></div>
+        <div class="readout-row"><span class="r-label">angle</span><span class="r-val" id="val2">0°</span></div>
+      </div>
+      <div class="prompt-line"><span class="dot-live auto" id="liveDot"></span><span id="promptText">move across the paddle（移入或拖曳接管控制）</span></div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const wrap = document.getElementById("vizWrap");
+  const canvas = document.getElementById("viz");
+  const ctx = canvas.getContext("2d");
+  const fileHeader = document.getElementById("fileHeader");
+  const formulaBlock = document.getElementById("formulaBlock");
+  const readoutBlock = document.getElementById("readoutBlock");
+  const promptText = document.getElementById("promptText");
+  const liveDot = document.getElementById("liveDot");
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+
+  let W = 440, H = 320, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  function resize() {
+    const r = wrap.getBoundingClientRect();
+    W = Math.max(240, r.width); H = Math.max(180, r.height);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize); resize();
+
+  let mode = "paddle";
+  let userActive = false;
+  let pointerNorm = 0; // -1..1
+  let emptyBounces = 2;
+  // Mode 3 (power-down) simulation state
+  let pdPaddleX = 0.5, pdDropX = 0.28, pdDropY = 0.08, pdCaught = 0, pdDodged = 0;
+
+  function setMode(m) {
+    mode = m;
+    tabs.forEach(t => t.classList.toggle("active", t.dataset.mode === m));
+    if (m === "paddle") {
+      fileHeader.textContent = "engine.ts · the ball leaves the paddle";
+      formulaBlock.textContent = "offset = (ball.x - paddle.x) / half\nangle  = offset × 58° + drift";
+      readoutBlock.innerHTML = '<div class="readout-row"><span class="r-label">offset</span><span class="r-val" id="val1">0.00</span></div><div class="readout-row"><span class="r-label">angle</span><span class="r-val" id="val2">0°</span></div>';
+      promptText.textContent = "move across the paddle（左右移動或拖曳控球）";
+    } else if (m === "nudge") {
+      fileHeader.textContent = "engine.ts · nudge";
+      formulaBlock.textContent = "bend = min(4° × empty bounces, 14°)\ntoward the nearest letter it can reach";
+      readoutBlock.innerHTML = '<div class="readout-row"><span class="r-label">empty</span><span class="r-val" id="val1">2</span></div><div class="readout-row"><span class="r-label">bend</span><span class="r-val mint" id="val2">+8°</span></div>';
+      promptText.textContent = "左右移動或點擊調整空彈次數（after any hit: 0°）";
+    } else {
+      fileHeader.textContent = "engine.ts · a power-down falls";
+      formulaBlock.textContent = "lean = (paddle.x - drop.x) × 0.35\nnever more than 20 px/s · falls at 105";
+      readoutBlock.innerHTML = '<div class="readout-row"><span class="r-label">caught</span><span class="r-val rose" id="val1">0</span></div><div class="readout-row"><span class="r-label">dodged</span><span class="r-val mint" id="val2">0</span></div>';
+      promptText.textContent = "左右移動下方接球板，觀察負面道具朝板子偏移";
+      pdDropY = 0.08; pdDropX = 0.3 + Math.random() * 0.4;
+    }
+  }
+  tabs.forEach(t => t.addEventListener("click", () => setMode(t.dataset.mode)));
+
+  function handlePointer(e) {
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    userActive = true;
+    pointerNorm = Math.max(-1, Math.min(1, (nx - 0.5) / 0.36));
+    pdPaddleX = Math.max(0.14, Math.min(0.86, nx));
+    if (mode === "nudge") {
+      emptyBounces = Math.max(0, Math.min(5, Math.round(nx * 5)));
+    }
+  }
+  canvas.addEventListener("pointerenter", handlePointer);
+  canvas.addEventListener("pointermove", handlePointer);
+  canvas.addEventListener("pointerdown", handlePointer);
+  canvas.addEventListener("pointerleave", () => { userActive = false; });
+
+  function roundRect(x, y, w, h, rad) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, rad);
+  }
+
+  let lastTs = performance.now();
+  function draw(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000); lastTs = now;
+    liveDot.classList.toggle("auto", !userActive);
+    ctx.clearRect(0, 0, W, H);
+
+    const v1 = document.getElementById("val1");
+    const v2 = document.getElementById("val2");
+
+    if (mode === "paddle") {
+      const offset = userActive ? pointerNorm : Math.sin(now / 1100);
+      const angleDeg = offset * 58;
+      const angleRad = (angleDeg * Math.PI) / 180;
+      const cx = W * 0.52, py = H * 0.77;
+      const half = Math.min(W * 0.23, 96);
+      const ballX = cx + offset * half, ballY = py - 9;
+      const rayLen = Math.min(W * 0.44, H * 0.62, 220);
+
+      // Radial dotted reference fan (-58° .. +58°)
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([1.2, 5]);
+      for (let d = -58; d <= 58; d += 19.333) {
+        const r = (d * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.sin(r) * 34, py - Math.cos(r) * 34);
+        ctx.lineTo(cx + Math.sin(r) * (rayLen * 0.96), py - Math.cos(r) * (rayLen * 0.96));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Vertical normal dashed reference from ball
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(ballX, ballY); ctx.lineTo(ballX, ballY - 62); ctx.stroke();
+      ctx.restore();
+
+      // Angle arc in mint #4ebe96
+      if (Math.abs(angleDeg) > 1.5) {
+        ctx.save();
+        ctx.strokeStyle = "#4ebe96"; ctx.lineWidth = 1.4;
+        const startA = -Math.PI / 2;
+        const endA = -Math.PI / 2 + angleRad;
+        ctx.beginPath();
+        ctx.arc(ballX, ballY, 44, startA, endA, angleRad < 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Launch vector dashed line
+      const endX = ballX + Math.sin(angleRad) * rayLen;
+      const endY = ballY - Math.cos(angleRad) * rayLen;
+      ctx.save();
+      ctx.strokeStyle = "#4ebe96"; ctx.lineWidth = 1.8; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(ballX, ballY); ctx.lineTo(endX, endY); ctx.stroke();
+      ctx.restore();
+
+      // Angle pill badge at tip
+      const degStr = (angleDeg > 0.5 ? "+" : "") + Math.round(angleDeg) + "°";
+      const bx = Math.max(28, Math.min(W - 28, endX));
+      const by = Math.max(18, Math.min(H - 50, endY));
+      ctx.save();
+      ctx.fillStyle = "rgba(78, 190, 150, 0.16)";
+      ctx.strokeStyle = "rgba(78, 190, 150, 0.35)";
+      ctx.lineWidth = 1;
+      roundRect(bx - 24, by - 12, 48, 22, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4ebe96"; ctx.font = "600 11px ui-monospace, Menlo, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(degStr, bx, by - 1);
+      ctx.restore();
+
+      // Paddle bar
+      ctx.fillStyle = "#e6e5e2";
+      roundRect(cx - half, py - 2.5, half * 2, 5, 2.5); ctx.fill();
+
+      // Ball
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(ballX, ballY, 5.5, 0, Math.PI * 2); ctx.fill();
+
+      // Tick ruler below paddle
+      const ry = py + 16;
+      const ticks = 36;
+      for (let i = 0; i <= ticks; i++) {
+        const tx = cx - half + (i / ticks) * (half * 2);
+        const major = i === 0 || i === ticks || i === ticks / 2;
+        ctx.strokeStyle = major ? "rgba(255,255,255,0.42)" : "rgba(255,255,255,0.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(tx, ry); ctx.lineTo(tx, ry + (major ? 10 : 6)); ctx.stroke();
+      }
+      // Active mint tick
+      ctx.strokeStyle = "#4ebe96"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ballX, ry - 1); ctx.lineTo(ballX, ry + 11); ctx.stroke();
+
+      ctx.fillStyle = "#6c6c69"; ctx.font = "10.5px ui-monospace, Menlo, monospace"; ctx.textAlign = "center";
+      ctx.fillText("-58°", cx - half, ry + 24);
+      ctx.fillText("0°", cx, ry + 24);
+      ctx.fillText("+58°", cx + half, ry + 24);
+
+      if (v1) v1.textContent = (offset >= 0 ? "+" : "") + offset.toFixed(2);
+      if (v2) v2.textContent = degStr;
+    } else if (mode === "nudge") {
+      const bounces = userActive ? emptyBounces : Math.floor(((Math.sin(now / 1200) + 1) * 0.5) * 4.99);
+      const bendDeg = Math.min(4 * bounces, 14);
+      const sx = W * 0.22, sy = H * 0.78;
+      const baseAng = -Math.PI * 0.34;
+      const targetX = W * 0.74, targetY = H * 0.24;
+      const len = Math.min(W, H) * 0.62;
+
+      // Target letter block
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      roundRect(targetX - 20, targetY - 22, 40, 44, 6); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "600 24px Georgia, serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("e", targetX, targetY);
+
+      // Original un-nudged ray
+      ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(baseAng) * len, sy + Math.sin(baseAng) * len); ctx.stroke();
+      ctx.restore();
+
+      // Nudged ray toward letter
+      const nudgedAng = baseAng + (bendDeg * Math.PI) / 180;
+      ctx.save(); ctx.strokeStyle = "#4ebe96"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(nudgedAng) * len, sy + Math.sin(nudgedAng) * len); ctx.stroke();
+      ctx.restore();
+
+      // Arc between original & nudged
+      if (bendDeg > 0) {
+        ctx.strokeStyle = "#4ebe96"; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(sx, sy, 62, baseAng, nudgedAng, false); ctx.stroke();
+      }
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(sx, sy, 5.5, 0, Math.PI * 2); ctx.fill();
+
+      if (v1) v1.textContent = bounces + " empty";
+      if (v2) v2.textContent = "+" + bendDeg + "°";
+    } else {
+      // Mode 3: power-down falls at 105px/s and leans toward paddle
+      if (!userActive) pdPaddleX = 0.5 + Math.sin(now / 1300) * 0.32;
+      const px = pdPaddleX * W, py = H * 0.82, half = Math.min(W * 0.16, 62);
+      const dxPx = px - pdDropX * W;
+      const leanPxPerSec = Math.max(-20, Math.min(20, dxPx * 0.35));
+      pdDropX += (leanPxPerSec * dt) / W;
+      pdDropY += (105 * dt) / H;
+      const dropX = pdDropX * W, dropY = pdDropY * H;
+
+      if (dropY >= py - 8) {
+        if (Math.abs(dropX - px) <= half + 8) pdCaught++; else pdDodged++;
+        pdDropY = 0.08; pdDropX = 0.18 + Math.random() * 0.64;
+      }
+
+      // Trail gradient
+      const tg = ctx.createLinearGradient(dropX, Math.max(0, dropY - 70), dropX, dropY);
+      tg.addColorStop(0, "rgba(232,96,122,0)"); tg.addColorStop(1, "rgba(232,96,122,0.38)");
+      ctx.strokeStyle = tg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(dropX - leanPxPerSec * 0.4, Math.max(0, dropY - 70)); ctx.lineTo(dropX, dropY); ctx.stroke();
+
+      // Lean vector arrow
+      ctx.strokeStyle = "rgba(232,96,122,0.55)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(dropX, dropY); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]);
+
+      // Falling power-down pill
+      ctx.fillStyle = "#e8607a";
+      roundRect(dropX - 10, dropY - 10, 20, 20, 5); ctx.fill();
+      ctx.fillStyle = "#0b0c0c"; ctx.font = "700 12px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("−", dropX, dropY);
+
+      // Paddle
+      ctx.fillStyle = "#e6e5e2";
+      roundRect(px - half, py - 2.5, half * 2, 5, 2.5); ctx.fill();
+
+      if (v1) v1.textContent = String(pdCaught);
+      if (v2) v2.textContent = String(pdDodged);
+    }
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
