@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>流體分形質感：低解析模擬 × 色圖拉回 × 顯示層</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1026; color: #eef4f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+  canvas#bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
+    background: #0b1026 radial-gradient(120% 90% at 30% 20%, #1f6f8b 0, #0b1026 70%); }
+  .panel { position: fixed; z-index: 3; right: 16px; top: 16px; width: 250px; padding: 10px;
+    background: rgba(8,14,32,.55); border: 1px solid rgba(255,255,255,.14); border-radius: 14px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .panel h3 { font-size: 11px; font-weight: 600; color: #a9bcc4; letter-spacing: .04em; margin-bottom: 8px; }
+  .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .view { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); cursor: pointer; background: #050a18; }
+  .view canvas { display: block; width: 100%; height: 52px; }
+  .view span { display: block; font-size: 9.5px; text-align: center; padding: 3px 0 4px; color: #a9bcc4; white-space: nowrap; }
+  .view.active { border-color: #f2a07b; }
+  .view.active span { color: #fff; }
+  .meta { margin-top: 8px; font-size: 10.5px; color: #a9bcc4; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .bar { position: fixed; z-index: 3; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    max-width: calc(100vw - 32px); }
+  .seg { display: flex; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; overflow: hidden; background: rgba(8,14,32,.55); backdrop-filter: blur(10px); }
+  button { font: inherit; font-size: 11.5px; color: #eef4f5; background: transparent; border: 0; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-pressed=true] { background: rgba(242,160,123,.22); color: #fff; }
+  .pill { border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(8,14,32,.55); backdrop-filter: blur(10px); }
+  .pill[aria-pressed=true] { background: rgba(242,160,123,.22); }
+  button:focus-visible { outline: 2px solid #f2a07b; outline-offset: 2px; }
+  .note { position: fixed; z-index: 3; left: 18px; top: 16px; font-size: 11.5px; color: #a9bcc4; max-width: 300px; line-height: 1.55;
+    text-shadow: 0 1px 10px rgba(0,0,0,.5); pointer-events: none; }
+  .note b { display: block; color: #eef4f5; font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  @media (max-width: 620px) {
+    .panel { right: 10px; top: auto; bottom: 92px; width: 210px; padding: 8px; }
+    .view canvas { height: 40px; }
+    .note { left: 12px; top: 12px; max-width: 200px; font-size: 10.5px; }
+    .note b { font-size: 13px; }
+    .bar { left: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
+    button { font-size: 10.5px; padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="note"><b>流體分形質感</b>旋度流場推動顏色，每幀輕輕拉回分形色圖；低解析模擬再平滑放大。拖曳或滑動可推動流場。</div>
+<aside class="panel">
+  <h3>拆開看三個階段（點選切換主畫面）</h3>
+  <div class="views">
+    <div class="view" data-v="1"><canvas id="t1"></canvas><span>低解析模擬</span></div>
+    <div class="view" data-v="2"><canvas id="t2"></canvas><span>平滑放大</span></div>
+    <div class="view active" data-v="3"><canvas id="t3"></canvas><span>＋光澤暗角抖動</span></div>
+  </div>
+  <div class="meta" id="meta">模擬 176 × — px · 顯示倍率 0.6</div>
+</aside>
+<div class="bar">
+  <div class="seg" id="q">
+    <button data-q="low" aria-pressed="false">省電 112px</button>
+    <button data-q="mid" aria-pressed="true">標準 176px</button>
+    <button data-q="high" aria-pressed="false">高畫質 288px</button>
+  </div>
+  <button class="pill" id="pull" aria-pressed="true">色圖拉回：開</button>
+  <button class="pill" id="pause" aria-pressed="false">暫停</button>
+</div>
+<script>
+(() => {
+  const c = document.getElementById('bg');
+  const gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'low-power' });
+  const meta = document.getElementById('meta');
+  if (!gl) { meta.textContent = '不支援 WebGL，顯示 CSS 漸層備援'; return; }
+
+  const Q = { low: { sim: 112, scale: .4, fps: 24 }, mid: { sim: 176, scale: .6, fps: 30 }, high: { sim: 288, scale: 1, fps: 60 } };
+  let q = Q.mid;
+  const VS = 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0,1);}';
+  const HEAD = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+    'precision highp float;',
+    '#else',
+    'precision mediump float;',
+    '#endif',
+    'varying vec2 v;',
+    'float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
+    'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);',
+    ' return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}',
+    'const mat2 R=mat2(.8,.6,-.6,.8);',
+    'float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=R*p*2.03+11.7;a*=.5;}return s;}'
+  ].join('\n');
+  const SIM = HEAD + [
+    'uniform sampler2D u_prev;uniform float u_t,u_dt,u_asp,u_mix;uniform vec2 u_m,u_mv;',
+    'void main(){',
+    ' vec2 p=vec2(v.x*u_asp,v.y)*2.2;float t=u_t*.035;',
+    ' vec2 qq=p+vec2(t,-t*.7);float e=.03;',
+    ' float a=fbm(qq),bx=fbm(qq+vec2(e,0)),by=fbm(qq+vec2(0,e));',
+    ' vec2 vel=vec2(by-a,a-bx)/e*.07;vel.x/=u_asp;',
+    ' vec2 d=(v-u_m)*vec2(u_asp,1.);vel+=u_mv*exp(-dot(d,d)*40.);',
+    ' vec3 adv=texture2D(u_prev,v-vel*u_dt).rgb;',
+    ' vec2 w=vec2(fbm(p*.8+t*1.3),fbm(p*.8+vec2(5.2,1.3)-t));',
+    ' float r=fbm(p+3.*w+vec2(t*.6,0));',
+    ' vec3 col=mix(vec3(.043,.063,.15),vec3(.12,.44,.55),smoothstep(.25,.62,r));',
+    ' col=mix(col,vec3(.95,.63,.48),smoothstep(.5,.78,r*w.x*1.7));',
+    ' col=mix(col,vec3(.91,.95,.95),smoothstep(.72,.95,r)*.45);',
+    ' gl_FragColor=vec4(mix(adv,col,u_mix),1.);',
+    '}'
+  ].join('\n');
+  // display with selectable stage: 1 = nearest (raw low-res pixels), 2 = linear upscale, 3 = full display layer
+  const DSP = HEAD + [
+    'uniform sampler2D u_d;uniform vec2 u_px;uniform vec2 u_sim;uniform float u_t;uniform float u_stage;',
+    'void main(){',
+    ' vec2 uv=v;',
+    ' if(u_stage<1.5){ uv=(floor(v*u_sim)+.5)/u_sim; }',
+    ' vec3 c=texture2D(u_d,uv).rgb;',
+    ' if(u_stage>2.5){',
+    '  float gx=dot(texture2D(u_d,v+vec2(u_px.x,0)).rgb-texture2D(u_d,v-vec2(u_px.x,0)).rgb,vec3(.33));',
+    '  float gy=dot(texture2D(u_d,v+vec2(0,u_px.y)).rgb-texture2D(u_d,v-vec2(0,u_px.y)).rgb,vec3(.33));',
+    '  vec3 N=normalize(vec3(-gx*6.,-gy*6.,1.));',
+    '  c+=pow(max(dot(N,normalize(vec3(-.4,.5,.8))),0.),18.)*.18;',
+    '  vec2 k=v-.5;c*=1.-dot(k,k)*.7;',
+    '  c+=(h(gl_FragCoord.xy+fract(u_t))-.5)/128.;',
+    ' }',
+    ' gl_FragColor=vec4(c,1.);',
+    '}'
+  ].join('\n');
+
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const prog = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); } return { p, u }; };
+  let sim, dsp;
+  try { sim = prog(SIM); dsp = prog(DSP); } catch (err) { console.warn(err); meta.textContent = '著色器編譯失敗'; return; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  let tex = [], fbo = [], sw = 0, shh = 0, fresh = true, idx = 0;
+  const makeTargets = () => {
+    tex.forEach(t => gl.deleteTexture(t)); fbo.forEach(f => gl.deleteFramebuffer(f)); tex = []; fbo = [];
+    const asp = c.width / Math.max(c.height, 1);
+    sw = q.sim; shh = Math.max(16, Math.round(q.sim / Math.max(asp, .3)));
+    if (asp < 1) { shh = q.sim; sw = Math.max(16, Math.round(q.sim * asp)); }
+    for (let i = 0; i < 2; i++) {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, shh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      tex.push(t); fbo.push(f);
+    }
+    fresh = true;
+  };
+  const resize = () => {
+    const s = Math.min(devicePixelRatio || 1, 2) * q.scale;
+    const w = Math.max(1, Math.round(c.clientWidth * s)), hh = Math.max(1, Math.round(c.clientHeight * s));
+    if (w !== c.width || hh !== c.height || !tex.length) { c.width = w; c.height = hh; makeTargets(); }
+  };
+
+  const m = { x: .5, y: .5, vx: 0, vy: 0, lx: null, ly: null, lt: 0 };
+  let lastPointer = performance.now();
+  addEventListener('pointermove', e => {
+    const x = e.clientX / innerWidth, y = 1 - e.clientY / innerHeight, now = performance.now();
+    if (m.lx !== null) { const dt = Math.max((now - m.lt) / 1000, .008);
+      m.vx = m.vx * .6 + (x - m.lx) / dt * .4; m.vy = m.vy * .6 + (y - m.ly) / dt * .4; }
+    m.x = x; m.y = y; m.lx = x; m.ly = y; m.lt = now; lastPointer = now;
+  }, { passive: true });
+
+  let pullOn = true, stageView = 3;
+  const step = (dt, time) => {
+    gl.viewport(0, 0, sw, shh); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[1 - idx]);
+    gl.useProgram(sim.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[idx]);
+    gl.uniform1i(sim.u.u_prev, 0); gl.uniform1f(sim.u.u_t, time); gl.uniform1f(sim.u.u_dt, dt);
+    gl.uniform1f(sim.u.u_asp, sw / shh);
+    const mixv = fresh ? 1 : (pullOn ? Math.min(.035 * dt * 30, .2) : 0.0);
+    gl.uniform1f(sim.u.u_mix, mixv);
+    gl.uniform2f(sim.u.u_m, m.x, m.y); gl.uniform2f(sim.u.u_mv, Math.max(-3, Math.min(3, m.vx)), Math.max(-3, Math.min(3, m.vy)));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); idx = 1 - idx; fresh = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, c.width, c.height);
+    gl.useProgram(dsp.p); gl.bindTexture(gl.TEXTURE_2D, tex[idx]);
+    gl.uniform1i(dsp.u.u_d, 0); gl.uniform2f(dsp.u.u_px, 1 / sw, 1 / shh); gl.uniform1f(dsp.u.u_t, time);
+    gl.uniform2f(dsp.u.u_sim, sw, shh); gl.uniform1f(dsp.u.u_stage, stageView);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  // thumbnails: copy the framebuffer via readPixels
+  const thumbs = [1, 2, 3].map(i => { const cv = document.getElementById('t' + i); return { cv, cx: cv.getContext('2d') }; });
+  const pix = new Uint8Array(4);
+  function drawThumbs() {
+    // read low-res sim into image
+    const buf = new Uint8Array(sw * shh * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[idx]);
+    gl.readPixels(0, 0, sw, shh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const off = document.createElement('canvas'); off.width = sw; off.height = shh;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(sw, shh);
+    for (let y = 0; y < shh; y++) img.data.set(buf.subarray((shh - 1 - y) * sw * 4, (shh - y) * sw * 4), y * sw * 4);
+    octx.putImageData(img, 0, 0);
+    thumbs.forEach((th, i) => {
+      const w = th.cv.clientWidth || 70, hh = th.cv.clientHeight || 52;
+      if (th.cv.width !== w) { th.cv.width = w; th.cv.height = hh; }
+      th.cx.imageSmoothingEnabled = i !== 0;
+      th.cx.clearRect(0, 0, w, hh);
+      // cover crop
+      const s = Math.max(w / sw, hh / shh);
+      th.cx.drawImage(off, (w - sw * s) / 2, (hh - shh * s) / 2, sw * s, shh * s);
+      if (i === 2) {
+        const vg = th.cx.createRadialGradient(w / 2, hh / 2, Math.min(w, hh) * 0.2, w / 2, hh / 2, Math.max(w, hh) * 0.7);
+        vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+        th.cx.fillStyle = vg; th.cx.fillRect(0, 0, w, hh);
+      }
+    });
+  }
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let t = Math.random() * 100, last = 0, raf = 0, paused = false, thumbT = 0;
+  const frame = now => {
+    raf = requestAnimationFrame(frame);
+    if (now - last < 1000 / q.fps - 2) return;
+    const dt = last ? Math.min((now - last) / 1000, .1) : 1 / 30; last = now;
+    t += dt;
+    // idle demo: a slow virtual pointer stirs the field
+    if (now - lastPointer > 3500) {
+      const nx = 0.5 + 0.32 * Math.sin(t * 0.23), ny = 0.5 + 0.26 * Math.cos(t * 0.17);
+      m.vx = m.vx * .9 + (nx - m.x) * 1.2; m.vy = m.vy * .9 + (ny - m.y) * 1.2;
+      m.x = nx; m.y = ny;
+    }
+    m.vx *= Math.pow(.02, dt); m.vy *= Math.pow(.02, dt);
+    step(dt, t);
+    if (now - thumbT > 250) { thumbT = now; drawThumbs(); }
+  };
+  const start = () => { if (!raf && !paused && !document.hidden && !reduce.matches) { last = 0; raf = requestAnimationFrame(frame); } };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  const still = () => { for (let i = 0; i < 60; i++) { t += 1 / 30; step(1 / 30, t); } drawThumbs(); };
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+  addEventListener('resize', () => { resize(); if (!raf) still(); updateMeta(); });
+
+  function updateMeta() {
+    meta.textContent = '模擬 ' + sw + ' × ' + shh + ' px · 顯示倍率 ' + q.scale + ' · 上限 ' + q.fps + ' fps' + (pullOn ? '' : ' · 拉回關閉，顏色會逐漸糊掉');
+  }
+
+  document.getElementById('q').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of e.currentTarget.children) x.setAttribute('aria-pressed', x === b);
+    q = Q[b.dataset.q]; resize(); if (!raf) still(); updateMeta();
+  });
+  const pb = document.getElementById('pause');
+  pb.addEventListener('click', () => { paused = !paused; pb.setAttribute('aria-pressed', paused); pb.textContent = paused ? '繼續' : '暫停'; paused ? stop() : start(); });
+  const pull = document.getElementById('pull');
+  pull.addEventListener('click', () => { pullOn = !pullOn; pull.setAttribute('aria-pressed', pullOn); pull.textContent = pullOn ? '色圖拉回：開' : '色圖拉回：關'; updateMeta(); });
+  document.querySelectorAll('.view').forEach(v => v.addEventListener('click', () => {
+    stageView = Number(v.dataset.v);
+    document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x === v));
+    if (!raf) { step(0, t); }
+  }));
+
+  resize(); updateMeta();
+  still();
+  start();
+})();
+</script>
+</body>
+</html>

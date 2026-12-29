@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Attio 數據視覺動態：可拖曳 SVG 3D 球體 × 自動縮放曲線</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #fff; color: #1d1d1f;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+  .stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .copy { position: absolute; z-index: 2; pointer-events: none; }
+  .copy h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(24px, 3.6vw, 38px); letter-spacing: -0.01em; }
+  .tag { font-family: ui-monospace, Menlo, monospace; font-size: 10px; letter-spacing: .06em; color: #6b6c70; margin-top: 8px; }
+  .copy p { margin-top: 18px; font-size: 12.5px; line-height: 1.6; color: #5d5e62; max-width: 300px; }
+  .controls { position: absolute; z-index: 4; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px;
+    background: rgba(255,255,255,.86); border: 1px solid rgba(0,0,0,.1); border-radius: 999px; backdrop-filter: blur(8px); }
+  button { border: 0; background: transparent; font: inherit; font-size: 11.5px; padding: 5px 11px; border-radius: 999px; cursor: pointer; color: #333; white-space: nowrap; }
+  button.active { background: #111; color: #fff; }
+  .readout { position: absolute; z-index: 3; right: 16px; top: 14px; font-family: ui-monospace, Menlo, monospace; font-size: 10.5px;
+    color: #959699; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) { .copy p { display: none; } .copy h2 { font-size: 22px; } .readout { top: auto; bottom: 58px; right: 14px; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="copy" id="copy"></div>
+  <div class="readout" id="readout"></div>
+  <div class="controls">
+    <button data-v="sphere" class="active">Data Connectors 球體</button>
+    <button data-v="scale">Agent Scale 曲線</button>
+  </div>
+</div>
+<script>
+(() => {
+  const svg = document.getElementById('svg');
+  const copy = document.getElementById('copy');
+  const readout = document.getElementById('readout');
+  const btns = [...document.querySelectorAll('[data-v]')];
+  const NS = 'http://www.w3.org/2000/svg';
+  let W = innerWidth, H = innerHeight;
+  let view = 'sphere', viewAt = performance.now(), userPicked = false, introStart = performance.now();
+
+  function setView(v) {
+    view = v; viewAt = performance.now(); introStart = performance.now();
+    btns.forEach(b => b.classList.toggle('active', b.dataset.v === v));
+    layoutCopy();
+  }
+  btns.forEach(b => b.addEventListener('click', () => { userPicked = true; setView(b.dataset.v); }));
+
+  function layoutCopy() {
+    const mob = W < 640;
+    if (view === 'sphere') {
+      copy.innerHTML = '<h2>Data Connectors</h2><div class="tag">[SHIP THE SYNC AND GO STRAIGHT TO THE SOURCE.]</div>' +
+        '<p>Attio now exposes a live, Postgres-compatible endpoint, connecting your CRM directly to your agents and your data stack in realtime.</p>' +
+        '<p>Build dashboards, run complex analyses, and let agents query live customer data without exports, data warehouses, or nightly syncs.</p>';
+      copy.style.cssText = mob ? 'left:18px;top:16px;' : 'left:' + (W * 0.16) + 'px;top:' + (H * 0.36) + 'px;';
+    } else {
+      copy.innerHTML = '<h2>Agent Scale</h2><div class="tag">[FROM FIRST AGENT TO A MILLION RUNS.]</div>';
+      copy.style.cssText = mob ? 'left:18px;top:16px;' : 'left:' + (W * 0.08) + 'px;top:56px;';
+    }
+  }
+  function resize() { W = innerWidth; H = innerHeight; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); layoutCopy(); }
+  addEventListener('resize', resize); resize();
+
+  // ---------- sphere ----------
+  let rotY = 0, rotX = -0.18, vel = 0, dragging = false, lastDX = 0, lastMoveT = 0, lastPX = 0;
+  const stage = document.getElementById('stage');
+  stage.style.touchAction = 'pan-y';
+  stage.addEventListener('pointerdown', (e) => {
+    if (view !== 'sphere') return;
+    dragging = true; lastPX = e.clientX; lastMoveT = performance.now(); vel = 0;
+    stage.style.cursor = 'grabbing';
+  });
+  addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastPX; lastPX = e.clientX;
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - lastMoveT) / 1000); lastMoveT = now;
+    rotY += dx * 0.008;
+    const inst = Math.max(-12, Math.min(12, (dx * 0.008) / dt));
+    vel = 0.2 * vel + 0.8 * inst;
+  });
+  addEventListener('pointerup', () => {
+    if (!dragging) return;
+    dragging = false; stage.style.cursor = view === 'sphere' ? 'grab' : 'default';
+    if (performance.now() - lastMoveT > 100) vel = 0;
+  });
+
+  function rotPoint(p, ax, ay, tilt) {
+    let [x, y, z] = p;
+    let y1 = y * Math.cos(ax) - z * Math.sin(ax), z1 = y * Math.sin(ax) + z * Math.cos(ax);
+    y = y1; z = z1;
+    let x1 = x * Math.cos(ay) + z * Math.sin(ay), z2 = -x * Math.sin(ay) + z * Math.cos(ay);
+    x = x1; z = z2;
+    let x2 = x * Math.cos(tilt) - y * Math.sin(tilt), y2 = x * Math.sin(tilt) + y * Math.cos(tilt);
+    return [x2, y2, z];
+  }
+
+  function el(name, attrs) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  let lastT = performance.now();
+  function drawSphere(now, dt) {
+    const mob = W < 640;
+    const R = Math.min(mob ? W * 0.36 : W * 0.19, H * 0.34);
+    const cx = mob ? W * 0.5 : W * 0.66;
+    const cy = mob ? H * 0.58 : H * 0.5;
+    const intro = Math.min(1, (now - introStart) / 1800);
+    const introEase = 1 - Math.pow(1 - intro, 3);
+    if (!dragging) {
+      rotY += vel * dt;
+      vel *= Math.exp(-3 * dt);
+      if (intro >= 1) rotY += (Math.PI * 2 / 48) * dt;
+    }
+    stage.style.cursor = dragging ? 'grabbing' : 'grab';
+    const spin = intro < 1 ? (1 - introEase) * 1.8 : 0;
+    const ay = rotY + spin;
+    const scale = 0.9 + 0.1 * introEase;
+    const P = (p) => { const r = rotPoint(p, rotX, ay, 0.32); return [cx + R * scale * r[0], cy - R * scale * r[1], r[2]]; };
+
+    const g = el('g', { opacity: introEase.toFixed(3) });
+    svg.appendChild(g);
+    // outline dashed circle
+    g.appendChild(el('circle', { cx, cy, r: R * scale, fill: 'none', stroke: '#b9babd', 'stroke-width': 0.92, 'stroke-dasharray': '2.99 2.99' }));
+
+    const back = [], front = [];
+    const SEG = 96;
+    function splitCurve(fn) {
+      let cur = null, curFront = null;
+      for (let i = 0; i <= SEG; i++) {
+        const p = P(fn(i / SEG));
+        const isFront = p[2] >= 0;
+        if (curFront === null || isFront !== curFront) {
+          cur = [p];
+          (isFront ? front : back).push(cur);
+          curFront = isFront;
+        } else cur.push(p);
+      }
+    }
+    [0, 45, 90, 135].forEach(deg => {
+      const a = deg * Math.PI / 180;
+      splitCurve(t => { const th = t * Math.PI * 2; return [Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)]; });
+    });
+    [-0.6, 0.6].forEach(yv => {
+      const rr = Math.sqrt(1 - yv * yv);
+      splitCurve(t => { const th = t * Math.PI * 2; return [Math.cos(th) * rr, yv, Math.sin(th) * rr]; });
+    });
+    const pathOf = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    back.forEach(pts => g.appendChild(el('path', { d: pathOf(pts), fill: 'none', stroke: '#d4d5d8', 'stroke-width': 0.8, 'stroke-dasharray': '2.4 2.6' })));
+
+    // orbit markers
+    const orbitT = (now / 1000) * (Math.PI * 2 / 36);
+    const markers = [];
+    for (let m = 0; m < 5; m++) {
+      const inc = 0.35 + m * 0.42;
+      const node = m * 1.1;
+      const radius = 1.1 + (m % 2) * 0.1;
+      const dir = m % 2 ? -1 : 1;
+      const pos = (ang) => {
+        const x = Math.cos(ang) * radius, z = Math.sin(ang) * radius;
+        const y = z * Math.sin(inc);
+        const zz = z * Math.cos(inc);
+        const xr = x * Math.cos(node) - zz * Math.sin(node), zr = x * Math.sin(node) + zz * Math.cos(node);
+        return [xr, y, zr];
+      };
+      const ang = dir * orbitT + m * 1.35 + intro * 0.0;
+      markers.push({ m, pos, ang, dir });
+    }
+    const markerEls = { back: [], front: [] };
+    markers.forEach(({ m, pos, ang, dir }) => {
+      // trail: 8 segments behind
+      for (let s = 7; s >= 0; s--) {
+        const pts = [];
+        for (let k = 0; k <= 7; k++) {
+          const a = ang - dir * ((s + k / 7) * (1.4 / 48) * Math.PI * 2 * 1.0);
+          pts.push(P(pos(a)));
+        }
+        const zAvg = pts.reduce((q, p) => q + p[2], 0) / pts.length;
+        const op = 0.9 * (1 - s / 8) * introEase;
+        const path = el('path', { d: pathOf(pts), fill: 'none', stroke: zAvg >= 0 ? '#6f7074' : '#c8c9cc', 'stroke-width': 1, 'stroke-dasharray': '2.2 2.4', opacity: op.toFixed(3) });
+        (zAvg >= 0 ? markerEls.front : markerEls.back).push(path);
+      }
+      const p = P(pos(ang));
+      const sc = 0.8 + 0.2 * (p[2] / 1.2);
+      const rr = Math.max(9, R * 0.085) * sc;
+      const grp = el('g', { opacity: introEase.toFixed(3) });
+      grp.appendChild(el('circle', { cx: p[0], cy: p[1], r: rr, fill: p[2] >= 0 ? '#4a4a4d' : '#a9aaad' }));
+      const tx = el('text', { x: p[0], y: p[1] + 3.2, 'text-anchor': 'middle', fill: '#fff', 'font-size': (rr * 0.78).toFixed(1), 'font-family': 'ui-monospace, Menlo, monospace' });
+      tx.textContent = String(m + 1).padStart(2, '0');
+      grp.appendChild(tx);
+      (p[2] >= 0 ? markerEls.front : markerEls.back).push(grp);
+    });
+    markerEls.back.forEach(e => g.appendChild(e));
+    front.forEach(pts => g.appendChild(el('path', { d: pathOf(pts), fill: 'none', stroke: '#8e8f93', 'stroke-width': 0.9, 'stroke-dasharray': '2.6 2.6' })));
+    markerEls.front.forEach(e => g.appendChild(e));
+    readout.textContent = '拖曳旋轉 · 慣性 exp(−3·dt) · 自轉 48s/圈';
+  }
+
+  // ---------- agent scale ----------
+  const TICKS = ['0', '5', '10', '750', '5,000', '1,000,000'];
+  const TICKV = [0, 5, 10, 750, 5000, 1000000];
+  function bez(p) { // cubic-bezier(0.65,0,0.35,1)
+    if (p <= 0) return 0; if (p >= 1) return 1;
+    let u = p;
+    for (let i = 0; i < 6; i++) {
+      const x = 3 * (1 - u) * (1 - u) * u * 0.65 + 3 * (1 - u) * u * u * 0.35 + u * u * u;
+      const dx = 3 * (1 - u) * (1 - u) * 0.65 + 6 * (1 - u) * u * (0.35 - 0.65) + 3 * u * u * 0.65;
+      u -= (x - p) / dx; u = Math.max(0, Math.min(1, u));
+    }
+    return 3 * (1 - u) * (1 - u) * u * 0 + 3 * (1 - u) * u * u * 1 + u * u * u;
+  }
+  const easeOut = (p) => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+  const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+  function drawScale(now) {
+    stage.style.cursor = 'default';
+    const mob = W < 640;
+    const el0 = (now - introStart) / 1000;
+    const left = mob ? 26 : W * 0.08, right = mob ? W - 26 : W * 0.92;
+    const baseY = H * 0.74, topY = mob ? H * 0.26 : H * 0.24;
+    const span = right - left;
+    const curveY = (u) => baseY - (baseY - topY) * Math.pow(Math.max(0, u), 2.83);
+
+    // cycle after intro reveal
+    const introLen = 2.6;
+    const loopT = el0 < introLen ? -1 : (el0 - introLen) % 8.25;
+    let zoom = 0, extend = 0;
+    if (loopT >= 0) {
+      zoom = loopT >= 7.25 ? 1 - bez((loopT - 7.25) / 1) : bez((loopT - 1.5) / 1);
+      extend = loopT >= 7.25 ? 1 - bez((loopT - 7.25) / 1) : Math.pow(Math.max(0, Math.min(1, (loopT - 2.25) / 5)), 2);
+    }
+    const scale = 1 + 2.5 * zoom;
+    const end = 1 + 0.3 * extend;
+    // zoom focuses on the end of the curve
+    const fx = left + span, fy = curveY(1);
+    const g = el('g', { transform: 'translate(' + fx + ' ' + fy + ') scale(' + scale.toFixed(4) + ') translate(' + (-fx) + ' ' + (-fy) + ')' });
+    svg.appendChild(g);
+
+    // reveal
+    const reveal = Math.max(0, Math.min(1, (el0 - 0.2) / 1.8));
+    const revealU = reveal * end;
+
+    // baseline
+    g.appendChild(el('line', { x1: left, y1: baseY, x2: left + span * end, y2: baseY, stroke: '#d9dadd', 'stroke-width': 1 }));
+
+    // vertical lines
+    const NV = 24;
+    for (let i = 1; i <= NV; i++) {
+      const u = i / NV;
+      const x = left + span * u;
+      const start = 0.2 + (i / NV) * 1.5;
+      const grow = easeOut((el0 - start) / 0.35);
+      if (grow <= 0) continue;
+      const y = curveY(u);
+      g.appendChild(el('line', { x1: x, y1: baseY, x2: x, y2: baseY - (baseY - y) * grow, stroke: '#e3e4e6', 'stroke-width': 1, opacity: (1 - zoom * 0.85).toFixed(2) }));
+    }
+    // extension vertical dashed lines
+    if (extend > 0) {
+      for (let i = 1; i <= 8; i++) {
+        const u = 1 + 0.3 * (i / 8);
+        const on = Math.max(0, Math.min(1, (extend - (i - 1) / 8) * 8));
+        if (on <= 0) continue;
+        const x = left + span * u, y = curveY(u);
+        g.appendChild(el('line', { x1: x, y1: baseY, x2: x, y2: baseY - (baseY - y) * on, stroke: '#c9cacc', 'stroke-width': 1, 'stroke-dasharray': '3.03 3.03' }));
+      }
+    }
+    // curve
+    const pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const u = (i / 120) * revealU;
+      pts.push([left + span * u, curveY(u)]);
+    }
+    if (pts.length > 1) g.appendChild(el('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(''), fill: 'none', stroke: '#1d1d1f', 'stroke-width': (1.4 / Math.sqrt(scale)).toFixed(2) }));
+
+    // nodes
+    for (let i = 0; i <= 6; i++) {
+      const u = i / 6;
+      if (u > revealU) continue;
+      const pop = Math.min(1.15, (revealU - u) * 8 + 0.2);
+      const x = left + span * u, y = curveY(u);
+      g.appendChild(el('circle', { cx: x, cy: y, r: (3.2 * Math.min(1, pop)) / Math.sqrt(scale), fill: '#fff', stroke: '#1d1d1f', 'stroke-width': 1.2 / Math.sqrt(scale) }));
+    }
+    // ticks
+    for (let i = 0; i <= 5; i++) {
+      const u = i / 5;
+      const appear = easeOut((el0 - 0.3 - u * 1.4) / 0.45);
+      const fade = 1 - Math.max(0, Math.min(1, zoom * 1.6 - u * 0.4));
+      const x = left + span * u;
+      let label = TICKS[i];
+      if (W < 420 && i === 5) label = '1M';
+      const val = TICKV[i] * appear;
+      const txt = i === 0 ? '0' : (appear >= 1 ? label : fmt(val));
+      const t = el('text', { x, y: baseY + 20, 'text-anchor': i === 0 ? 'start' : (i === 5 ? 'end' : 'middle'), fill: '#6b6c70', 'font-size': mob ? 9 : 11, 'font-family': 'ui-monospace, Menlo, monospace', opacity: (appear * fade).toFixed(2) });
+      t.textContent = txt;
+      g.appendChild(t);
+    }
+    // end label
+    const eu = revealU;
+    const ex = left + span * eu, ey = curveY(eu);
+    const base = 1000000;
+    const num = Math.min(999999999, base * Math.pow(999.999, extend));
+    const lw = mob ? 70 : 92, lh = 22;
+    const lab = el('g', {});
+    lab.appendChild(el('rect', { x: ex - lw, y: ey - lh - 8 / scale, width: lw, height: lh, fill: '#111' }));
+    const lt = el('text', { x: ex - 8, y: ey - lh / 2 - 8 / scale + 4, 'text-anchor': 'end', fill: '#fff', 'font-size': mob ? 10 : 12, 'font-family': 'ui-monospace, Menlo, monospace' });
+    lt.textContent = fmt(reveal < 1 ? base * reveal : num);
+    lab.appendChild(lt);
+    if (scale > 1.01) lab.setAttribute('transform', 'translate(' + ex + ' ' + ey + ') scale(' + (1 / scale).toFixed(3) + ') translate(' + (-ex) + ' ' + (-ey) + ')');
+    g.appendChild(lab);
+    readout.textContent = '放大 ' + scale.toFixed(2) + '× · 延伸 ' + end.toFixed(2) + '× · 8.25s 循環';
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (!userPicked && now - viewAt > 14000) setView(view === 'sphere' ? 'scale' : 'sphere');
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (view === 'sphere') drawSphere(now, dt); else drawScale(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

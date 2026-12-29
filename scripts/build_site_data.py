@@ -36,6 +36,11 @@ DEMO_MAP = {
     "2026-12-24-impermanence-interactive-explainer-ui": "demos/2026-12-24-impermanence-interactive-explainer-ui.html",
     "2026-12-20-oiloil-hero-gaze-ui": "demos/2026-12-20-oiloil-hero-gaze-ui.html",
     "2026-12-18-tony-motion-pointer-physics-ui": "demos/2026-12-18-tony-motion-pointer-physics-ui.html",
+    "2026-12-24-impermanence-shader-smoke-glow-texture": "demos/2026-12-24-impermanence-shader-smoke-glow-texture.html",
+    "2026-12-18-tony-motion-3d-fields-texture": "demos/2026-12-18-tony-motion-3d-fields-texture.html",
+    "2026-12-17-attio-architecture-texture": "demos/2026-12-17-attio-architecture-texture.html",
+    "2026-12-17-attio-architecture-data-motion": "demos/2026-12-17-attio-architecture-data-motion.html",
+    "2026-12-10-fluid-fractal-texture": "demos/2026-12-10-fluid-fractal-texture.html",
 }
 
 

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Tony 互動式 3D 場域與材質變形組</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; color: #1d1b22;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+  body { background: linear-gradient(115deg, #3b5bdb 0%, #7b4fd6 30%, #e0679a 55%, #f08a4b 78%, #3f7fe0 100%); }
+  .app { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px; }
+  .tabs { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+  .tab { border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.72); color: #3a3545;
+    font: inherit; font-size: 11.5px; padding: 5px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap; backdrop-filter: blur(6px); }
+  .tab.active { background: #1b1724; color: #fff; border-color: #1b1724; }
+  .frame { position: relative; background: #fbfbfd; border-radius: 22px; padding: 14px;
+    box-shadow: 0 18px 50px rgba(20,10,40,.28); }
+  canvas { display: block; border-radius: 12px; touch-action: none; cursor: crosshair; }
+  .hint { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); pointer-events: none;
+    font-size: 11px; color: rgba(255,255,255,.85); background: rgba(10,10,16,.45); padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .hint.dark { color: #3b3540; background: rgba(255,255,255,.6); }
+  @media (max-width: 520px) { .tab { font-size: 10.5px; padding: 4px 8px; } .frame { padding: 9px; border-radius: 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-s="synth">合成波線框山景</button>
+    <button class="tab" data-s="pyr">角錐波浪格網</button>
+    <button class="tab" data-s="dots">螢光點陣地形</button>
+    <button class="tab" data-s="ribbon">彈性紅色緞帶</button>
+  </div>
+  <div class="frame">
+    <canvas id="c"></canvas>
+    <div class="hint" id="hint">移動游標：場景跟著傾斜視差</div>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hint = document.getElementById('hint');
+  const tabs = [...document.querySelectorAll('.tab')];
+  let W = 600, H = 380, DPR = 1;
+  function layout() {
+    const vw = innerWidth, vh = innerHeight;
+    const mob = vw < 520;
+    const pad = mob ? 9 : 14;
+    const tabsH = mob ? 64 : 40;
+    W = Math.max(260, Math.min(vw - 20 - pad * 2, 760));
+    H = Math.max(220, Math.min(vh - tabsH - 30 - pad * 2, Math.round(W * 0.62)));
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  addEventListener('resize', layout); layout();
+
+  const scenes = ['synth', 'pyr', 'dots', 'ribbon'];
+  const hints = {
+    synth: '移動游標：場景跟著傾斜視差',
+    pyr: '游標掃過：鄰近角錐連鎖翻轉',
+    dots: '游標滑過：點陣像液面被壓凹並回彈',
+    ribbon: '拖曳緞帶：像橡皮筋拉伸扭轉，放開彈回'
+  };
+  let scene = 'synth', sceneStart = performance.now(), lastInteract = performance.now(), cycleAt = performance.now();
+  function setScene(s) {
+    scene = s; sceneStart = performance.now();
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.s === s));
+    hint.textContent = hints[s];
+    hint.classList.toggle('dark', s === 'ribbon');
+  }
+  tabs.forEach(t => t.addEventListener('click', () => { setScene(t.dataset.s); userPicked = true; }));
+  let userPicked = false;
+
+  // pointer
+  let px = -9999, py = -9999, pointerIn = false;
+  let tiltX = 0, tiltY = 0;
+  const waves = []; // pyr flip waves {x,y,t}
+  let dragging = false, dragX = 0, dragY = 0, ribX = 0, ribY = 0, ribVX = 0, ribVY = 0;
+  function pos(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  canvas.addEventListener('pointermove', (e) => {
+    [px, py] = pos(e); pointerIn = true; lastInteract = performance.now();
+    if (scene === 'pyr') { const l = waves[waves.length - 1]; if (!l || Math.hypot(l.x - px, l.y - py) > 14) waves.push({ x: px, y: py, t: performance.now() }); }
+    if (dragging) { dragX = px; dragY = py; }
+  });
+  canvas.addEventListener('pointerleave', () => { pointerIn = false; });
+  canvas.addEventListener('pointerdown', (e) => {
+    [px, py] = pos(e); pointerIn = true; lastInteract = performance.now();
+    if (scene === 'ribbon') { dragging = true; dragX = px; dragY = py; canvas.setPointerCapture(e.pointerId); }
+    if (scene === 'pyr') waves.push({ x: px, y: py, t: performance.now() });
+  });
+  addEventListener('pointerup', () => { dragging = false; });
+
+  function hash(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+
+  // ---------- 1 synthwave ----------
+  const stars = Array.from({ length: 90 }, (_, i) => [hash(i, 1), hash(i, 2), hash(i, 3)]);
+  function terrainH(x, z) {
+    const valley = Math.exp(-x * x * 1.6);
+    const ridge = Math.abs(Math.sin(x * 3.1 + z * 0.35)) * 0.55 + Math.abs(Math.sin(x * 7.3 - z * 0.2)) * 0.22;
+    return ridge * (0.25 + 1.1 * (1 - valley)) * (0.6 + 0.4 * Math.sin(z * 0.5 + x));
+  }
+  function drawSynth(now, t, ax, ay) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#120726'); g.addColorStop(0.45, '#2a0f45'); g.addColorStop(0.7, '#4a1656'); g.addColorStop(1, '#1a0b2e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const par = 10;
+    stars.forEach(([sx, sy, b]) => {
+      ctx.fillStyle = 'rgba(255,230,255,' + (0.25 + b * 0.6).toFixed(2) + ')';
+      ctx.fillRect(sx * W + ax * par * 0.4, sy * H * 0.55 + ay * par * 0.3, b > 0.8 ? 1.8 : 1.1, b > 0.8 ? 1.8 : 1.1);
+    });
+    const horizon = H * 0.56;
+    const sunR = Math.min(W, H) * 0.2;
+    const sunX = W * 0.55 + ax * par, sunY = horizon - sunR * 0.35 + ay * par * 0.4;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.clip();
+    const sg = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+    sg.addColorStop(0, '#ffe08a'); sg.addColorStop(0.45, '#ffb347'); sg.addColorStop(1, '#ff5f6d');
+    ctx.fillStyle = sg; ctx.fillRect(sunX - sunR, sunY - sunR, sunR * 2, sunR * 2);
+    ctx.fillStyle = '#3a1147';
+    for (let i = 0; i < 7; i++) {
+      const yy = sunY + sunR * (0.05 + i * 0.14);
+      ctx.fillRect(sunX - sunR, yy, sunR * 2, 1.5 + i * 0.9);
+    }
+    ctx.restore();
+
+    // perspective grid terrain
+    const cols = 34, rows = 26;
+    const camY = 1.25, focal = H * 0.95;
+    const yaw = ax * 0.18, pitch = ay * 0.08;
+    function proj(x, y, z) {
+      // yaw around vertical
+      const xr = x * Math.cos(yaw) - (z - 6) * Math.sin(yaw) * 0.0;
+      const zz = z;
+      const sx = W * 0.5 + ax * par * 0.8 + (xr / zz) * focal * 0.9;
+      const sy = horizon + ay * par * 0.6 + ((camY - y) / zz) * focal * 0.62 + pitch * H * 0.3;
+      return [sx, sy];
+    }
+    const scroll = (t * 0.9) % 1;
+    const pts = [];
+    for (let r = 0; r <= rows; r++) {
+      const z = 0.9 + (r + scroll) * 0.42;
+      const row = [];
+      for (let c = 0; c <= cols; c++) {
+        const x = (c / cols - 0.5) * 9;
+        row.push(proj(x, terrainH(x, z) * 0.9 - 0.15, z));
+      }
+      pts.push(row);
+    }
+    ctx.lineWidth = 1;
+    for (let r = pts.length - 1; r >= 0; r--) {
+      const depth = 1 - r / rows;
+      ctx.strokeStyle = 'rgba(' + Math.round(150 + depth * 60) + ',' + Math.round(70 + depth * 40) + ',255,' + (0.35 + depth * 0.55).toFixed(2) + ')';
+      ctx.beginPath();
+      pts[r].forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      ctx.stroke();
+    }
+    for (let c = 0; c <= cols; c++) {
+      ctx.strokeStyle = 'rgba(168,85,247,0.55)';
+      ctx.beginPath();
+      for (let r = 0; r < pts.length; r++) { const p = pts[r][c]; r ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
+      ctx.stroke();
+    }
+    // distant mountain silhouette line
+    ctx.strokeStyle = 'rgba(216,140,255,0.9)'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const x = (i / 80) * W;
+      const m = horizon - Math.abs(Math.sin(i * 0.37)) * H * 0.13 * (0.4 + Math.abs(i / 80 - 0.5) * 1.6) - Math.abs(Math.sin(i * 0.11 + 2)) * H * 0.05;
+      i ? ctx.lineTo(x + ax * par, m + ay * par * 0.5) : ctx.moveTo(x + ax * par, m + ay * par * 0.5);
+    }
+    ctx.stroke();
+  }
+
+  // ---------- 2 pyramids ----------
+  function drawPyr(now, t, ax, ay) {
+    const cols = W < 480 ? 8 : 11, rows = W < 480 ? 6 : 7;
+    const cw = W / cols, ch = H / rows;
+    const idle = (now - lastInteract) / 1000 > 2.2;
+    const ix = idle ? W * (0.5 + 0.38 * Math.sin(now / 1700)) : px;
+    const iy = idle ? H * (0.5 + 0.32 * Math.cos(now / 2100)) : py;
+    ctx.fillStyle = '#f4f2f6'; ctx.fillRect(0, 0, W, H);
+    const size = Math.min(cw, ch) * 0.98;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const cx = (i + 0.5) * cw + ((j % 2) ? cw * 0.0 : 0), cy = (j + 0.5) * ch;
+        const k = Math.min(1, Math.max(0, (cx / W) * 0.55 + (cy / H) * 0.45));
+        const d = Math.hypot(cx - ix, cy - iy);
+        let flip = Math.exp(-d * d / (cw * cw * 2.0));
+        for (const w of waves) {
+          const age = (now - w.t) / 1000;
+          const dw = Math.hypot(cx - w.x, cy - w.y);
+          const ring = Math.exp(-Math.pow((dw - age * 260) / 40, 2)) * Math.max(0, 1 - age / 1.4);
+          flip = Math.max(flip, ring);
+        }
+        flip = Math.min(1, flip);
+        const e = flip < 0.5 ? 2 * flip * flip : 1 - Math.pow(-2 * flip + 2, 2) / 2;
+        const ang = e * Math.PI;
+        // idle gentle sway
+        const sway = Math.sin(t * 0.8 + i * 0.4 + j * 0.3) * 0.06;
+        drawPyramid(cx, cy, size, k, -0.95 + ang + sway, 0.78);
+      }
+    }
+    while (waves.length && now - waves[0].t > 1600) waves.shift();
+  }
+  function mixc(a, b, k) { return a.map((v, i) => Math.round(v + (b[i] - v) * k)); }
+  const PAL = [[37, 40, 150], [109, 40, 217], [219, 39, 119], [239, 68, 68], [249, 115, 22], [234, 240, 60]];
+  function palAt(k) { const f = k * (PAL.length - 1); const i = Math.min(PAL.length - 2, Math.floor(f)); return mixc(PAL[i], PAL[i + 1], f - i); }
+  function rot3(p, ax, ay) {
+    let [x, y, z] = p;
+    let y1 = y * Math.cos(ax) - z * Math.sin(ax), z1 = y * Math.sin(ax) + z * Math.cos(ax);
+    let x1 = x * Math.cos(ay) + z1 * Math.sin(ay), z2 = -x * Math.sin(ay) + z1 * Math.cos(ay);
+    return [x1, y1, z2];
+  }
+  const LIGHT = (() => { const l = [-0.45, -0.6, 0.66]; const n = Math.hypot(...l); return l.map(v => v / n); })();
+  function drawPyramid(cx, cy, size, k, ax, ay) {
+    const a = size * 0.5, hgt = size * 0.62;
+    const base = palAt(k);
+    const V = [
+      rot3([0, 0, hgt * 0.55], ax, ay),
+      rot3([-a, -a, -hgt * 0.45], ax, ay),
+      rot3([a, -a, -hgt * 0.45], ax, ay),
+      rot3([a, a, -hgt * 0.45], ax, ay),
+      rot3([-a, a, -hgt * 0.45], ax, ay),
+    ].map(p => [cx + p[0], cy + p[1] * 0.92, p[2]]);
+    const faces = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [1, 4, 3], [2, 3, 4], [1, 2, 3], [1, 3, 4]];
+    const drawn = [];
+    faces.forEach(f => {
+      const A = V[f[0]], B = V[f[1]], C = V[f[2]];
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+      const vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      if (nz < 0) return; // back-face cull (screen z toward viewer)
+      const lam = Math.max(0, nx * LIGHT[0] - ny * LIGHT[1] + nz * LIGHT[2]);
+      const shade = 0.55 + 0.6 * lam;
+      const col = base.map(v => Math.max(0, Math.min(255, Math.round(v * shade))));
+      const depth = (A[2] + B[2] + C[2]) / 3;
+      drawn.push({ A, B, C, col, depth });
+    });
+    drawn.sort((p, q) => p.depth - q.depth);
+    drawn.forEach(({ A, B, C, col }) => {
+      ctx.fillStyle = 'rgb(' + col.join(',') + ')';
+      ctx.strokeStyle = 'rgba(0,0,0,0.10)'; ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(C[0], C[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  }
+
+  // ---------- 3 dots ----------
+  const ripples = [];
+  let lastRip = 0;
+  function drawDots(now, t) {
+    ctx.fillStyle = '#070b1c'; ctx.fillRect(0, 0, W, H);
+    const idle = (now - lastInteract) / 1000 > 2.2;
+    const ix = idle ? W * (0.5 + 0.3 * Math.sin(now / 1900)) : px;
+    const iy = idle ? H * (0.55 + 0.22 * Math.cos(now / 1500)) : py;
+    if (now - lastRip > 90 && !idle && pointerIn) { ripples.push({ x: px, y: py, t: now }); lastRip = now; }
+    const step = W < 480 ? 9 : 10;
+    const cx0 = W * 0.5, cy0 = H * 0.56;
+    for (let y = -10; y < H + 10; y += step) {
+      for (let x = -10; x < W + 10; x += step) {
+        const dx = (x - cx0) / (W * 0.5), dy = (y - cy0) / (H * 0.42);
+        const r = Math.hypot(dx, dy * 1.0);
+        let hgt = Math.cos(r * 9.5 - t * 1.2) * Math.exp(-r * 0.55) * 0.9 + Math.sin(dx * 3.0 + t * 0.4) * 0.12;
+        // pointer dent
+        const dp = Math.hypot(x - ix, y - iy);
+        const dent = Math.exp(-dp * dp / 5200);
+        hgt -= dent * 1.1;
+        hgt += Math.sin(dp * 0.08 - t * 6) * dent * 0.25;
+        for (const rp of ripples) {
+          const age = (now - rp.t) / 1000;
+          const dr = Math.hypot(x - rp.x, y - rp.y);
+          hgt += Math.sin(dr * 0.09 - age * 9) * Math.exp(-Math.pow((dr - age * 150) / 50, 2)) * Math.max(0, 1 - age / 1.6) * 0.6;
+        }
+        const persp = 0.62;
+        const sy = cy0 + (y - cy0) * persp - hgt * H * 0.11;
+        const sx = x + (x - cx0) * 0.04;
+        const lum = Math.max(0, Math.min(1, 0.45 + hgt * 0.45));
+        const size = 1.1 + lum * 1.9;
+        const rr = Math.round(90 + lum * 60), gg = Math.round(170 + lum * 80), bb = Math.round(20 + lum * 30);
+        ctx.fillStyle = 'rgba(' + rr + ',' + gg + ',' + bb + ',' + (0.35 + lum * 0.65).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(sx, sy, size * 0.5 + 0.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    while (ripples.length && now - ripples[0].t > 1800) ripples.shift();
+  }
+
+  // ---------- 4 ribbon ----------
+  function drawRibbon(now, t) {
+    ctx.fillStyle = '#f3efe6'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 1600; i++) {
+      const gx = hash(i, 5) * W, gy = hash(i, 6) * H;
+      ctx.fillStyle = i % 2 ? 'rgba(120,100,70,0.08)' : 'rgba(255,255,255,0.4)';
+      ctx.fillRect(gx, gy, 1.4, 1.4);
+    }
+    const tx = dragging ? (dragX - W * 0.5) : 0, ty = dragging ? (dragY - H * 0.5) : 0;
+    const k = dragging ? 0.18 : 0.08, damp = dragging ? 0.7 : 0.82;
+    ribVX = (ribVX + (tx - ribX) * k) * damp; ribVY = (ribVY + (ty - ribY) * k) * damp;
+    ribX += ribVX; ribY += ribVY;
+
+    const cx = W * 0.5, cy = H * 0.5;
+    const S = Math.min(W * 0.34, H * 0.6);
+    const N = 260;
+    const tiltX = -0.42 + ribY / S * 0.35, tiltY = 0.25 + ribX / S * 0.45;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const u = (i / N) * Math.PI * 2;
+      // mobius strip centre line: circle bent into a figure-eight in 3D
+      const R = 1.0;
+      const x = Math.sin(u) * R * 1.25;
+      const y = Math.sin(u) * Math.cos(u) * 0.95;
+      const z = Math.cos(u) * 0.42 * Math.cos(u) - 0.1;
+      // half twist
+      const hw = 0.2;
+      const side = hw;
+      const nx0 = Math.cos(u / 2) * Math.cos(u), ny0 = Math.sin(u / 2), nz0 = Math.cos(u / 2) * Math.sin(u);
+      const e1 = [x + nx0 * side, y + ny0 * side, z + nz0 * side];
+      const e2 = [x - nx0 * side, y - ny0 * side, z - nz0 * side];
+      const P1 = rot3(e1, tiltX, tiltY), P2 = rot3(e2, tiltX, tiltY), C = rot3([x, y, z], tiltX, tiltY);
+      const w1 = dragging ? Math.exp(-Math.pow(Math.hypot(cx + C[0] * S - dragX, cy + C[1] * S - dragY), 2) / (S * S * 0.5)) : 0;
+      const ox = ribX * (0.1 + 0.9 * w1), oy = ribY * (0.1 + 0.9 * w1);
+      pts.push({
+        a: [cx + P1[0] * S + ox, cy + P1[1] * S * 0.95 + oy, P1[2]],
+        b: [cx + P2[0] * S + ox, cy + P2[1] * S * 0.95 + oy, P2[2]],
+        c: [cx + C[0] * S + ox, cy + C[1] * S * 0.95 + oy, C[2]],
+        u
+      });
+    }
+    // soft ground shadow
+    ctx.save();
+    ctx.globalAlpha = 0.10; ctx.fillStyle = '#5a3a2a';
+    ctx.beginPath(); ctx.ellipse(cx + 6, cy + S * 0.62, S * 1.25, S * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    const segs = [];
+    for (let i = 0; i < N; i++) {
+      const p = pts[i], q = pts[i + 1];
+      const depth = (p.c[2] + q.c[2]) / 2;
+      // normal from edges
+      const ux = q.c[0] - p.c[0], uy = q.c[1] - p.c[1], uz = q.c[2] - p.c[2];
+      const vx = p.b[0] - p.a[0], vy = p.b[1] - p.a[1], vz = p.b[2] - p.a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const lam = Math.abs(nx * -0.4 + ny * -0.55 + nz * 0.73);
+      segs.push({ p, q, depth, lam });
+    }
+    segs.sort((m, n) => m.depth - n.depth);
+    segs.forEach(({ p, q, depth, lam }) => {
+      const dz = Math.max(0, Math.min(1, (depth + 0.8) / 1.6));
+      const shade = (0.62 + 0.5 * lam) * (0.78 + 0.22 * dz);
+      const r = Math.min(255, Math.round(214 * shade)), g = Math.round(34 * shade), bl = Math.round(46 * shade);
+      ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + bl + ')';
+      ctx.beginPath();
+      ctx.moveTo(p.a[0], p.a[1]); ctx.lineTo(q.a[0], q.a[1]); ctx.lineTo(q.b[0], q.b[1]); ctx.lineTo(p.b[0], p.b[1]);
+      ctx.closePath(); ctx.fill();
+      // subtle edge highlight
+      ctx.strokeStyle = 'rgba(255,190,180,' + (0.10 + 0.18 * lam).toFixed(2) + ')'; ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.moveTo(p.a[0], p.a[1]); ctx.lineTo(q.a[0], q.a[1]); ctx.stroke();
+    });
+  }
+
+  function frame(now) {
+    const t = now / 1000;
+    // auto cycle scenes every 7s if user never picked a tab and idle
+    if (!userPicked && now - cycleAt > 7000) {
+      cycleAt = now;
+      setScene(scenes[(scenes.indexOf(scene) + 1) % scenes.length]);
+    }
+    let ax = 0, ay = 0;
+    if (pointerIn && px > -9000) { ax = (px / W - 0.5) * 2; ay = (py / H - 0.5) * 2; }
+    else { ax = Math.sin(now / 2300) * 0.6; ay = Math.cos(now / 2900) * 0.4; }
+    tiltX += (ax - tiltX) * 0.06; tiltY += (ay - tiltY) * 0.06;
+    ctx.clearRect(0, 0, W, H);
+    if (scene === 'synth') drawSynth(now, t, tiltX, tiltY);
+    else if (scene === 'pyr') drawPyr(now, t, tiltX, tiltY);
+    else if (scene === 'dots') drawDots(now, t);
+    else drawRibbon(now, t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>Attio CSS 漂移柔霧漸層 × 點線工程圖解</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #e0d9cc; color: #1c1c1c;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", sans-serif; -webkit-font-smoothing: antialiased; }
+  .stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .architecture-gradient { position: absolute; inset: 0; overflow: hidden; transition: background-color 1.2s ease; }
+  .blob-wrap { position: absolute; transition: opacity 1.2s ease; }
+  .architecture-gradient-blob { width: 100%; height: 100%; animation: 24s ease-in-out infinite both architecture-gradient-drift; will-change: transform; }
+  @keyframes architecture-gradient-drift {
+    0%, to { translate: 0; scale: 1; }
+    25% { translate: var(--drift-x) calc(var(--drift-y) * .5); scale: var(--drift-scale); }
+    50% { translate: calc(var(--drift-x) * .4) var(--drift-y); scale: 1; }
+    75% { translate: calc(var(--drift-x) * -.6) calc(var(--drift-y) * .4); scale: var(--drift-scale); }
+  }
+  .architecture-gradient[data-paused] .architecture-gradient-blob { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .architecture-gradient-blob { animation: none; } }
+
+  .cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    transition: opacity .8s ease; pointer-events: none; }
+  .cover .eyebrow { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .12em; color: rgba(30,28,24,.55); }
+  .cover h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(40px, 8vw, 84px); letter-spacing: -0.02em; color: #23211d; }
+  .cover p { font-size: 13px; color: rgba(30,28,24,.6); max-width: 380px; text-align: center; line-height: 1.6; padding: 0 20px; }
+
+  canvas#diagram { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .9s ease; }
+  canvas#diagram.show { opacity: 1; }
+
+  .controls { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+    padding: 4px; background: rgba(255,255,255,.7); border: 1px solid rgba(0,0,0,.08); border-radius: 999px; backdrop-filter: blur(10px);
+    max-width: calc(100vw - 16px); z-index: 5; transition: background .6s; }
+  .controls.dark { background: rgba(20,20,20,.75); border-color: rgba(255,255,255,.12); }
+  button { border: 0; background: transparent; font: inherit; font-size: 11.5px; color: #2a2a2a; padding: 5px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .controls.dark button { color: #ddd; }
+  button.active { background: #1a1a1a; color: #fff; }
+  .controls.dark button.active { background: #fff; color: #111; }
+  .sep { width: 1px; height: 14px; background: rgba(0,0,0,.15); }
+  .controls.dark .sep { background: rgba(255,255,255,.2); }
+  @media (max-width: 480px) { button { font-size: 10.5px; padding: 5px 8px; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="architecture-gradient" id="grad"></div>
+  <div class="cover" id="cover">
+    <div class="eyebrow" id="eyebrow">STORY [01]</div>
+    <h1 id="coverTitle">Story</h1>
+    <p id="coverSub">多層低飽和 CSS 徑向漸層，各自以 16–26 秒的不同週期慢慢漂移。</p>
+  </div>
+  <canvas id="diagram"></canvas>
+  <div class="controls" id="controls">
+    <button data-m="story" class="active">Story 封面</button>
+    <button data-m="arch">Architecture 封面</button>
+    <button data-m="core">黑底點陣圖解</button>
+    <span class="sep"></span>
+    <button id="btnPause">暫停漂移</button>
+  </div>
+</div>
+<script>
+(() => {
+  const grad = document.getElementById('grad');
+  const cover = document.getElementById('cover');
+  const diagram = document.getElementById('diagram');
+  const ctx = diagram.getContext('2d');
+  const controls = document.getElementById('controls');
+  const btnPause = document.getElementById('btnPause');
+  const modeBtns = [...document.querySelectorAll('[data-m]')];
+
+  function blobBg(hex) {
+    return 'radial-gradient(closest-side,' + hex + ' 0%,color-mix(in srgb,' + hex + ' 92%,transparent) 20%,color-mix(in srgb,' + hex + ' 71%,transparent) 40%,color-mix(in srgb,' + hex + ' 41%,transparent) 60%,color-mix(in srgb,' + hex + ' 13%,transparent) 80%,transparent 100%)';
+  }
+  // Story cover blobs: positions approximated from the captured inline styles; colours from the card.
+  const STORY = [
+    { l: -26, t: 2, w: 68, h: 68, c: '#aaa8ac', d: 16, delay: -11.1, rot: -8, s: 1.06, dx: 18.2, dy: -8.4 },
+    { l: 48, t: -18, w: 70, h: 62, c: '#d7d7d0', d: 26, delay: 0, rot: 0, s: 1.09, dx: -12, dy: 14 },
+    { l: 60, t: 40, w: 62, h: 70, c: '#e7c09f', d: 21, delay: -3.7, rot: 20, s: 1.12, dx: -14, dy: -10 },
+    { l: -10, t: 52, w: 60, h: 64, c: '#e2c6b9', d: 26, delay: -7.4, rot: -10, s: 1.06, dx: 12, dy: -12 },
+    { l: 22, t: 18, w: 52, h: 50, c: '#b9a582', d: 16, delay: -5.2, rot: 20, s: 1.09, dx: 10, dy: 12 },
+    { l: 30, t: 60, w: 56, h: 52, c: '#e2c19f', d: 21, delay: -14.8, rot: 15, s: 1.12, dx: -10, dy: -8 },
+    { l: 70, t: 8, w: 44, h: 46, c: '#e2c6b9', d: 24, delay: -9.3, rot: -8, s: 1.06, dx: -8, dy: 10 },
+    { l: 8, t: -22, w: 50, h: 48, c: '#d7d7d0', d: 21, delay: -1.8, rot: 0, s: 1.09, dx: 14, dy: 8 },
+  ];
+  const ARCH = [
+    { l: -20, t: -10, w: 64, h: 66, c: '#c9d6c6', d: 21, delay: -2, rot: -8, s: 1.06, dx: 14, dy: 10 },
+    { l: 50, t: -20, w: 66, h: 60, c: '#dfe3d6', d: 26, delay: -6, rot: 0, s: 1.09, dx: -12, dy: 12 },
+    { l: 58, t: 42, w: 60, h: 66, c: '#b9c7b4', d: 16, delay: -9, rot: 15, s: 1.12, dx: -10, dy: -12 },
+    { l: -14, t: 48, w: 62, h: 62, c: '#e6e2cf', d: 24, delay: -12, rot: -10, s: 1.06, dx: 12, dy: -10 },
+    { l: 24, t: 20, w: 50, h: 48, c: '#d3dccb', d: 21, delay: -4, rot: 20, s: 1.09, dx: 10, dy: 10 },
+    { l: 34, t: 62, w: 54, h: 50, c: '#c3cdbd', d: 16, delay: -14, rot: 0, s: 1.12, dx: -12, dy: -8 },
+    { l: 74, t: 10, w: 42, h: 44, c: '#e6e2cf', d: 26, delay: -8, rot: -8, s: 1.06, dx: -8, dy: 12 },
+  ];
+  function mount(list) {
+    grad.innerHTML = '';
+    list.forEach(b => {
+      const wrap = document.createElement('div');
+      wrap.className = 'blob-wrap';
+      wrap.style.cssText = 'left:' + b.l + '%;top:' + b.t + '%;width:' + b.w + '%;height:' + b.h + '%;';
+      const el = document.createElement('div');
+      el.className = 'architecture-gradient-blob';
+      el.style.cssText = '--drift-scale:' + b.s + ';--drift-x:' + b.dx + '%;--drift-y:' + b.dy + '%;animation-delay:' + b.delay + 's;animation-duration:' + b.d + 's;rotate:' + b.rot + 'deg;background:' + blobBg(b.c);
+      wrap.appendChild(el);
+      grad.appendChild(wrap);
+    });
+  }
+
+  let mode = 'story', modeAt = performance.now(), userPicked = false, paused = false;
+  function setMode(m) {
+    mode = m; modeAt = performance.now();
+    modeBtns.forEach(b => b.classList.toggle('active', b.dataset.m === m));
+    const core = m === 'core';
+    diagram.classList.toggle('show', core);
+    cover.style.opacity = core ? '0' : '1';
+    controls.classList.toggle('dark', core);
+    grad.style.backgroundColor = core ? '#101010' : (m === 'arch' ? '#e4ebe4' : '#e0d9cc');
+    
+    document.getElementById('eyebrow').textContent = m === 'arch' ? 'ARCHITECTURE [02]' : 'STORY [01]';
+    document.getElementById('coverTitle').textContent = m === 'arch' ? 'Architecture' : 'Story';
+    mount(m === 'arch' ? ARCH : STORY);
+    [...grad.children].forEach(w => w.style.opacity = core ? '0' : '1');
+  }
+  modeBtns.forEach(b => b.addEventListener('click', () => { userPicked = true; setMode(b.dataset.m); }));
+  btnPause.addEventListener('click', () => {
+    paused = !paused;
+    grad.toggleAttribute('data-paused', paused);
+    btnPause.textContent = paused ? '繼續漂移' : '暫停漂移';
+  });
+  setMode('story');
+
+  // pointer parallax on cover text (subtle)
+  let mx = 0, my = 0, cx = 0, cy = 0;
+  addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth - .5) * 14; my = (e.clientY / innerHeight - .5) * 10; pmx = e.clientX; pmy = e.clientY; });
+  let pmx = -999, pmy = -999;
+
+  let W = innerWidth, H = innerHeight, DPR = 1;
+  function resize() {
+    W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+    diagram.width = Math.round(W * DPR); diagram.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  addEventListener('resize', resize); resize();
+
+  // isometric projection
+  function iso(x, y, z, ox, oy, s) { return [ox + (x - y) * s * 0.866, oy + (x + y) * s * 0.5 - z * s]; }
+
+  function slab(ox, oy, s, size, z0, thick, t, drawTop) {
+    const a = iso(-size, -size, z0 + thick, ox, oy, s), b = iso(size, -size, z0 + thick, ox, oy, s);
+    const c = iso(size, size, z0 + thick, ox, oy, s), d = iso(-size, size, z0 + thick, ox, oy, s);
+    const c2 = iso(size, size, z0, ox, oy, s), d2 = iso(-size, size, z0, ox, oy, s), b2 = iso(size, -size, z0, ox, oy, s);
+    ctx.strokeStyle = 'rgba(210,210,210,.55)'; ctx.lineWidth = 0.8;
+    // sides
+    ctx.beginPath();
+    ctx.moveTo(d[0], d[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(d2[0], d2[1]); ctx.closePath();
+    ctx.moveTo(c[0], c[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(c2[0], c2[1]); ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#101010';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    drawTop(z0 + thick);
+  }
+
+  function drawCore(now) {
+    const t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+    const mob = W < 560;
+    const s = mob ? Math.min(W / 9, H / 11) : Math.min(W / 21, H / 10.5);
+    const ox = mob ? W * 0.5 : W * 0.77;
+    const oyTop = mob ? H * 0.40 : H * 0.36;
+    const size = 2.2;
+    const gap = s * 2.3;
+
+    // text
+    ctx.fillStyle = '#f1f1ef';
+    ctx.font = '400 ' + (mob ? 17 : 22) + 'px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    ctx.textAlign = 'left';
+    const lines = ['Agents cover every motion your revenue', 'team needs to run, supported by the context', 'layer. They act on the right signals the', "moment they appear."];
+    const tx = mob ? 22 : W * 0.12;
+    const ty = mob ? 34 : H * 0.36;
+    if (!mob) lines.forEach((l, i) => ctx.fillText(l, tx, ty + i * 27));
+
+    // connector X between slabs
+    ctx.strokeStyle = 'rgba(200,200,200,.35)'; ctx.lineWidth = 0.7;
+    const midY = oyTop + gap * 0.5;
+    ctx.beginPath();
+    const p1 = iso(-size * 0.9, size * 0.9, 0, ox, oyTop, s), p2 = iso(size * 0.9, -size * 0.9, 0, ox, oyTop + gap, s);
+    const p3 = iso(size * 0.9, size * 0.9, 0, ox, oyTop, s), p4 = iso(-size * 0.9, -size * 0.9, 0, ox, oyTop + gap, s);
+    ctx.moveTo(p1[0], p1[1] + s * 0.2); ctx.lineTo(p2[0], p2[1] - s * 0.1);
+    ctx.moveTo(p3[0], p3[1] + s * 0.2); ctx.lineTo(p4[0], p4[1] - s * 0.1);
+    ctx.stroke();
+
+    const n = 30;
+    // top slab: concentric dotted rings
+    slab(ox, oyTop, s, size, 0, 0.16, t, (z) => {
+      const rings = 7;
+      for (let r = 1; r <= rings; r++) {
+        const rad = (r / rings) * size * 0.86;
+        const cnt = Math.round(10 + r * 9);
+        for (let i = 0; i < cnt; i++) {
+          const a = (i / cnt) * Math.PI * 2 + t * (r % 2 ? 0.08 : -0.06);
+          const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+          const [sx, sy] = iso(x, y, z, ox, oyTop, s);
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4 - r * 0.7);
+          const near = pmx > -900 ? Math.max(0, 1 - Math.hypot(sx - pmx, sy - pmy) / 90) : 0;
+          ctx.fillStyle = 'rgba(225,225,225,' + (0.35 + pulse * 0.4 + near * 0.25).toFixed(2) + ')';
+          const sz = 1.3 + near * 1.2;
+          ctx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+        }
+      }
+    });
+    // bottom slab: dot matrix field with faint pattern
+    slab(ox, oyTop + gap, s, size, 0, 0.16, t, (z) => {
+      for (let i = 0; i <= n; i++) {
+        for (let j = 0; j <= n; j++) {
+          const x = (i / n * 2 - 1) * size * 0.9, y = (j / n * 2 - 1) * size * 0.9;
+          const [sx, sy] = iso(x, y, z, ox, oyTop + gap, s);
+          const rr = Math.hypot(x, y);
+          const wave = 0.5 + 0.5 * Math.sin(rr * 3.2 - t * 1.1);
+          const near = pmx > -900 ? Math.max(0, 1 - Math.hypot(sx - pmx, sy - pmy) / 90) : 0;
+          ctx.fillStyle = 'rgba(215,215,215,' + (0.18 + wave * 0.42 + near * 0.3).toFixed(2) + ')';
+          const sz = 1.2 + near;
+          ctx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+        }
+      }
+    });
+  }
+
+  function frame(now) {
+    if (!userPicked && now - modeAt > 8000) {
+      const order = ['story', 'arch', 'core'];
+      setMode(order[(order.indexOf(mode) + 1) % 3]);
+    }
+    cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;
+    cover.style.transform = 'translate(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px)';
+    if (mode === 'core') drawCore(now); else ctx.clearRect(0, 0, W, H);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
