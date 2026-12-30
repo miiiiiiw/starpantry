@@ -607,7 +607,10 @@
         "2026-12-24-impermanence-shader-smoke-glow-texture",
         "2026-12-24-impermanence-text-breakout-shatter-ui",
         "2026-12-28-sergizal-eclipse-toggle-ui",
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "offscreen-canvas",
@@ -639,7 +642,8 @@
       "cards": [
         "2026-12-17-attio-architecture-hero-canvas",
         "2026-12-24-impermanence-text-breakout-shatter-ui",
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
       ],
       "related": [
         "canvas-2d"
@@ -1520,7 +1524,9 @@
       "looks_like": "滑鼠滑過去時，圓圈裡露出清晰原圖、圈外維持馬賽克，或票券邊緣切出內凹半圓齒孔。",
       "cards": [
         "2026-12-18-tony-motion-optical-lens-texture",
-        "2026-12-20-oiloil-notebook-texture"
+        "2026-12-20-oiloil-notebook-texture",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
       ],
       "related": [
         "pixelation-reveal",
@@ -1930,7 +1936,10 @@
         "2026-12-18-tony-motion-micro-cards-layout",
         "spring-physics-micro-interactions-ui",
         "2026-12-28-sergizal-eclipse-toggle-ui",
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "spring-physics",
@@ -2249,7 +2258,8 @@
         "2026-12-20-oiloil-scroll-tilt-ui",
         "scroll-driven-section-transform-ui",
         "2026-12-25-val-dorcia-field-notes-paint-texture",
-        "2026-12-25-val-dorcia-theme-wave-sound-ui"
+        "2026-12-25-val-dorcia-theme-wave-sound-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui"
       ],
       "related": [
         "scroll-driven-perspective-tilt",
@@ -2941,7 +2951,8 @@
       "looks_like": "首屏底部一道藍色地平線：線本身最亮，往上疊出近處光暈與遠處霧，越遠越暗。",
       "cards": [
         "2026-12-24-impermanence-shader-smoke-glow-texture",
-        "handwritten-fragment-shader-texture"
+        "handwritten-fragment-shader-texture",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
       ],
       "related": [
         "fragment-shader",
@@ -3101,7 +3112,10 @@
       "looks_like": "擊碎瞬間噴出的藍色火花與球周圍的柔光，重疊處更亮，像在發光。",
       "cards": [
         "2026-12-24-impermanence-text-breakout-shatter-ui",
-        "2026-12-28-sergizal-eclipse-toggle-ui"
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "particle-burst"
@@ -3160,7 +3174,8 @@
       "looks_like": "首屏的球後面拖著一條白色漸淡的尾巴。",
       "cards": [
         "2026-12-24-impermanence-text-breakout-shatter-ui",
-        "2026-12-28-sergizal-eclipse-toggle-ui"
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui"
       ],
       "related": [
         "motion-blur"
@@ -4019,7 +4034,9 @@
       "plain": "同一套事件同時處理滑鼠、觸控筆和手指。",
       "looks_like": "桌機拖曳和手機觸控用同一段程式，月球會跟著指標移動。",
       "cards": [
-        "2026-12-28-sergizal-eclipse-toggle-ui"
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "drag-threshold-snap",
@@ -4048,7 +4065,8 @@
       "plain": "不載入圖片，用雜訊和簡單形狀在程式裡畫出材質。",
       "looks_like": "銀灰底上有大小不一的坑和較暗的斑塊，而且可以左右無縫重複。",
       "cards": [
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
       ],
       "related": [
         "value-noise",
@@ -4078,7 +4096,8 @@
       "plain": "把平面紋理依球面經緯度貼到圓上，邊緣會被壓縮。",
       "looks_like": "圓形看起來像立體球，紋理移動時像在滾。",
       "cards": [
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
       ],
       "related": [
         "procedural-texture",
@@ -4107,7 +4126,9 @@
       "plain": "粒子一邊往外跑、一邊繞圈，畫出來是螺旋弧線。",
       "looks_like": "日蝕瞬間從黑盤背後旋出橘金長線，之後轉紫藍。",
       "cards": [
-        "2026-12-28-sergizal-eclipse-toggle-ui"
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "particle-burst",
@@ -4138,7 +4159,10 @@
       "looks_like": "暗色月球外緣一圈細白光，外面有柔光。",
       "cards": [
         "2026-12-28-sergizal-eclipse-toggle-ui",
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "rim-light"
@@ -4166,7 +4190,8 @@
       "plain": "光從物體背後或側後方來，只把輪廓邊緣照亮。",
       "looks_like": "暗色球體中間很黑，邊緣有一圈亮邊。",
       "cards": [
-        "2026-12-28-sergizal-eclipse-moon-corona-texture"
+        "2026-12-28-sergizal-eclipse-moon-corona-texture",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
       ],
       "related": [
         "solar-corona"
@@ -4194,7 +4219,9 @@
       "plain": "拖過一半才切到另一側，沒過就彈回原位。",
       "looks_like": "輕推月球會跟著走，放手後回到原本那一側。",
       "cards": [
-        "2026-12-28-sergizal-eclipse-toggle-ui"
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "occluder-eclipse-toggle-ui"
       ],
       "related": [
         "pointer-events"
@@ -4209,6 +4236,129 @@
       },
       "status": "推測",
       "added": "2026-12-28"
+    },
+    {
+      "id": "planetary-ring",
+      "zh": "行星環",
+      "en": "planetary ring",
+      "aliases": [
+        "土星環",
+        "Saturn ring"
+      ],
+      "layer": "technique",
+      "plain": "繞著星球的扁平環，由許多細絲或碎屑組成；斜看是傾斜橢圓，前半圈在星球前面、後半圈在後面。",
+      "looks_like": "暗色黑盤外圍一圈傾斜的藍白細絲橢圓，前弧從盤前斜穿過去，後弧被黑盤擋住。",
+      "cards": [
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
+      ],
+      "related": [
+        "rim-light",
+        "additive-blending",
+        "particle-morph-target"
+      ],
+      "usage": {
+        "search": [
+          "saturn ring illustration tilted ellipse",
+          "planetary ring front back occlusion"
+        ],
+        "ask_ai": "畫一個傾斜的行星環：多條細絲組成橢圓，後半圈畫在星球後面，前半圈畫在星球前面。",
+        "tools": "Canvas 2D 橢圓參數式，分前後兩半描邊。"
+      },
+      "status": "推測",
+      "added": "2026-12-30"
+    },
+    {
+      "id": "particle-morph-target",
+      "zh": "粒子收攏成形",
+      "en": "particle morphing to target shape",
+      "aliases": [
+        "粒子目標形態",
+        "morph target particles"
+      ],
+      "layer": "principle",
+      "plain": "粒子不直接淡出，而是各自移向目標形狀上的位置，聚成另一個圖形；反向就是散開。",
+      "looks_like": "旋渦光絲沒有消失，而是收成一圈傾斜的環；回亮前再從環散回旋渦。",
+      "cards": [
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui"
+      ],
+      "related": [
+        "vortex-particle-trails",
+        "particle-burst",
+        "planetary-ring"
+      ],
+      "usage": {
+        "search": [
+          "particle morph to shape canvas",
+          "particles lerp to target positions"
+        ],
+        "ask_ai": "讓旋渦粒子各自移到橢圓環上的目標位置，用 lerp 從旋渦位置過渡到環，反向再散開。",
+        "tools": "Canvas 2D，每個粒子記一個目標座標再內插。"
+      },
+      "status": "推測",
+      "added": "2026-12-30"
+    },
+    {
+      "id": "lens-flare",
+      "zh": "鏡頭光暈",
+      "en": "lens flare",
+      "aliases": [
+        "鏡頭光斑",
+        "lens flare streak"
+      ],
+      "layer": "technique",
+      "plain": "強光進鏡頭時出現的亮斑、十字光芒或橫向光痕。",
+      "looks_like": "太陽重新露出時，一道橫向長光痕穿過亮處，旁邊有柔光斑。",
+      "cards": [
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
+      ],
+      "related": [
+        "specular-glint",
+        "exponential-falloff-glow",
+        "additive-blending"
+      ],
+      "usage": {
+        "search": [
+          "lens flare horizontal streak",
+          "anamorphic lens flare"
+        ],
+        "ask_ai": "在亮點位置畫一條水平細長漸層，中心白、兩端透明，再加一個柔光圓。",
+        "tools": "Canvas 2D 線性漸層加 lighter。"
+      },
+      "status": "推測",
+      "added": "2026-12-30"
+    },
+    {
+      "id": "specular-glint",
+      "zh": "鏡面閃光",
+      "en": "specular glint",
+      "aliases": [
+        "高光閃點",
+        "glint"
+      ],
+      "layer": "technique",
+      "plain": "光滑表面上一個小而亮的反光點，移動時會滑過表面。",
+      "looks_like": "一個帶十字光芒的亮點沿著環的前弧，從左下往右滑到環的右端，只出現一次。",
+      "cards": [
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+        "2026-12-30-whisper-glass-seascape-capsule-texture"
+      ],
+      "related": [
+        "lens-flare",
+        "rim-light",
+        "planetary-ring"
+      ],
+      "usage": {
+        "search": [
+          "specular glint highlight moving",
+          "star glint on ring"
+        ],
+        "ask_ai": "在環的前弧上放一個小亮點，帶十字光芒，沿前弧滑過一次後消失。",
+        "tools": "Canvas 2D 加法混色畫亮點與十字線。"
+      },
+      "status": "推測",
+      "added": "2026-12-30"
     }
   ]
 }

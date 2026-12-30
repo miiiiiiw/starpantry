@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO_MAP = {
     "2026-12-28-sergizal-eclipse-toggle-ui": "demos/2026-12-28-sergizal-eclipse-toggle.html",
     "2026-12-28-sergizal-eclipse-moon-corona-texture": "demos/2026-12-28-sergizal-eclipse-toggle.html",
+    "2026-12-30-whisper-ringed-eclipse-toggle-ui": "demos/2026-12-30-whisper-ringed-eclipse-toggle.html",
+    "2026-12-30-whisper-glass-seascape-capsule-texture": "demos/2026-12-30-whisper-ringed-eclipse-toggle.html",
+    "occluder-eclipse-toggle-ui": "demos/2026-12-30-whisper-ringed-eclipse-toggle.html",
     "pointer-proximity-attraction-ui": "demos/pattern-pointer-proximity-attraction.html",
     "spring-physics-micro-interactions-ui": "demos/pattern-spring-physics-micro-interactions.html",
     "scroll-driven-section-transform-ui": "demos/pattern-scroll-driven-section-transform.html",

@@ -1586,7 +1586,7 @@
       ],
       "thumb": "assets/2026-12-28-sergizal-eclipse-toggle-ui.webp",
       "source": "https://x.com/sergizal/status/2137166712927592644",
-      "pattern": null,
+      "pattern": "occluder-eclipse-toggle-ui",
       "terms": [
         "pointer-events",
         "vortex-particle-trails",
@@ -1633,6 +1633,124 @@
         "offscreen-canvas",
         "web-audio-api",
         "value-noise",
+        "tactile-ui"
+      ]
+    },
+    {
+      "id": "2026-12-30-whisper-ringed-eclipse-toggle-ui",
+      "kind": "card",
+      "category": "UI 元件與動態",
+      "tags": [
+        "日夜開關",
+        "日全蝕",
+        "拖曳開關",
+        "玻璃膠囊",
+        "海景軌道",
+        "土星環",
+        "環上光點",
+        "旋渦光絲",
+        "鏡頭光暈",
+        "變體"
+      ],
+      "main_colors": [
+        "#dbdddc",
+        "#121622",
+        "#729cc7",
+        "#d5eef5"
+      ],
+      "thumb": "assets/2026-12-30-whisper-ringed-eclipse-toggle-ui.png",
+      "source": "https://x.com/Whispertgx/status/2137753912212177090",
+      "pattern": "occluder-eclipse-toggle-ui",
+      "terms": [
+        "pointer-events",
+        "drag-threshold-snap",
+        "vortex-particle-trails",
+        "solar-corona",
+        "canvas-2d",
+        "additive-blending",
+        "motion-trail",
+        "smoothstep",
+        "css-clip-path-mask",
+        "tactile-ui",
+        "planetary-ring",
+        "particle-morph-target",
+        "lens-flare",
+        "specular-glint"
+      ]
+    },
+    {
+      "id": "2026-12-30-whisper-glass-seascape-capsule-texture",
+      "kind": "card",
+      "category": "質感與手法",
+      "tags": [
+        "玻璃膠囊",
+        "玻璃邊框",
+        "海景",
+        "日夜場景",
+        "星空",
+        "土星環",
+        "光絲",
+        "日冕",
+        "鏡頭光暈",
+        "取樣色"
+      ],
+      "main_colors": [
+        "#dbdddc",
+        "#121622",
+        "#729cc7",
+        "#7fa7c5"
+      ],
+      "thumb": "assets/2026-12-30-whisper-glass-seascape-capsule-texture.png",
+      "source": "https://x.com/Whispertgx/status/2137753912212177090",
+      "pattern": null,
+      "terms": [
+        "canvas-2d",
+        "offscreen-canvas",
+        "procedural-texture",
+        "sphere-mapping",
+        "solar-corona",
+        "rim-light",
+        "additive-blending",
+        "exponential-falloff-glow",
+        "css-clip-path-mask",
+        "tactile-ui",
+        "planetary-ring",
+        "lens-flare",
+        "specular-glint"
+      ]
+    },
+    {
+      "id": "occluder-eclipse-toggle-ui",
+      "kind": "pattern",
+      "category": "UI 元件與動態",
+      "tags": [
+        "模式卡",
+        "日夜開關",
+        "遮擋",
+        "日全蝕",
+        "拖曳開關",
+        "狀態事件"
+      ],
+      "main_colors": [
+        "#e7e5e1",
+        "#101116",
+        "#121622",
+        "#d5eef5"
+      ],
+      "thumb": "assets/pattern-occluder-eclipse-toggle.png",
+      "source": "跨素材歸納（Sergi Zal 日全蝕開關 ＋ Whisper 玻璃海景膠囊變體）",
+      "pattern": null,
+      "sources": [
+        "2026-12-28-sergizal-eclipse-toggle-ui",
+        "2026-12-30-whisper-ringed-eclipse-toggle-ui"
+      ],
+      "terms": [
+        "pointer-events",
+        "drag-threshold-snap",
+        "vortex-particle-trails",
+        "solar-corona",
+        "canvas-2d",
+        "additive-blending",
         "tactile-ui"
       ]
     }
