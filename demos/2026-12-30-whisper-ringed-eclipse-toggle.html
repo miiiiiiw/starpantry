@@ -88,24 +88,30 @@
   const modeOriginal = document.getElementById('modeOriginal');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+
   let mode = new URLSearchParams(location.search).get('mode') === 'original' ? 'original' : 'variant';
-  let t = 0;
-  let settled = 0;
+  let t = 0;                 // 0 (day/left) .. 1 (night/right)
+  let goal = 'light';        // 'light' | 'dark'
   let dragging = false;
   let dragMoved = false;
   let pointerId = null;
   let startX = 0;
   let startT = 0;
-  let anim = null;
-  let vortex = 0;
-  let ring = 0;
-  let glint = -1;
+  let dragStartedDark = false;
+
+  // Continuous animation channels (all 0..1, smoothly eased, never hard-cut)
+  let anim = null;           // { from, to, start, dur, easeType, done }
+  let vortex = 0;            // 0..1 vortex intensity
+  let morph = 0;             // 0 (warm gold vortex) .. 1 (tilted Saturn ring)
+  let entryFlare = 0;        // 0..1 top-right diamond-ring flare on entering totality
+  let returnFlare = 0;       // 0..1 bottom-right diamond-ring flare + horizontal streak on return
+  let goldSpot = 0;          // 0..1 warm glow under lower-right moon rim
+  let returnWarm = 0;        // 0..1 warm twilight tint on outer backdrop during return
+  let glint = -1;            // -1 (inactive) or 0..1 progress along full front arc
+  let glintTimer = 0;
   let glintDone = false;
-  let flare = 0;
-  let goldSpot = 0;
-  let returnWarm = 0;
-  let phase = 'idle';
-  let phaseT = 0;
+  let holdVortexT = 0;       // brief warm gold vortex hold before morphing to ring
+  let phase = 'idle';        // 'idle' | 'toDark' | 'vortexHold' | 'morphToRing' | 'glintWait' | 'glint' | 'unwind' | 'toLight' | 'shortReturn' | 'hold'
   let time = 0;
   let soundOn = false;
   let audioCtx = null;
@@ -237,171 +243,257 @@
     texSergi = cS;
   }
 
-  function sampleTex(tex, u, v) {
-    u = u - Math.floor(u); v = clamp(v, 0, 0.999);
-    const x = u * TW, y = v * TH;
-    const x0 = Math.floor(x), y0 = Math.floor(y);
-    const x1 = (x0 + 1) % TW, y1 = Math.min(TH - 1, y0 + 1);
-    const fx = x - x0, fy = y - y0;
-    const d = tex.data;
-    const i00 = (y0 * TW + x0) * 4, i10 = (y0 * TW + x1) * 4, i01 = (y1 * TW + x0) * 4, i11 = (y1 * TW + x1) * 4;
-    const out = [0, 0, 0];
-    for (let c = 0; c < 3; c++) {
-      const a = d[i00 + c] + (d[i10 + c] - d[i00 + c]) * fx;
-      const b = d[i01 + c] + (d[i11 + c] - d[i01 + c]) * fx;
-      out[c] = a + (b - a) * fy;
+
+  // ---------- fast 3D spherical moon roll (precomputed LUT, <0.4ms/frame) ----------
+  const MOON_S = 224;
+  const MOON_ROT_MAX = 82 * Math.PI / 180; // ~82 deg 3D Y-axis roll over full track (measured from video: 75-90 deg)
+  let texWhisperGray = null;
+  let texSergiRGB = null;
+  let moonLUT = null;
+  let moonCanvas = null, moonCtx = null, moonImg = null;
+  let lastMoonKey = '';
+
+  function buildMoonLUT() {
+    // Extract flat arrays from texWhisper & texSergi for fast single-lookup sampling
+    texWhisperGray = new Float32Array(TW * TH);
+    texSergiRGB = new Float32Array(TW * TH * 3);
+    for (let i = 0; i < TW * TH; i++) {
+      texWhisperGray[i] = texWhisper.data[i * 4];
+      texSergiRGB[i * 3] = texSergi.data[i * 4];
+      texSergiRGB[i * 3 + 1] = texSergi.data[i * 4 + 1];
+      texSergiRGB[i * 3 + 2] = texSergi.data[i * 4 + 2];
     }
-    return out;
-  }
 
-  function renderSphere(S, style, dark, crescent) {
-    const c = mkCanvas(S, S);
-    const g = c.getContext('2d');
-    const img = g.createImageData(S, S);
-    const data = img.data;
+    const S = MOON_S;
     const R = S / 2 - 1.5;
-    const tex = style === 'whisper' ? texWhisper : texSergi;
-
+    // Count interior pixels first
+    const idxList = [];
     for (let y = 0; y < S; y++) {
+      const ny = (y + 0.5 - S / 2) / R;
       for (let x = 0; x < S; x++) {
-        const i = (y * S + x) * 4;
-        const nx = (x + 0.5 - S / 2) / R, ny = (y + 0.5 - S / 2) / R;
-        const rr = nx * nx + ny * ny;
-        if (rr > 1.012) { data[i + 3] = 0; continue; }
-        const edge = clamp((1.012 - rr) / 0.025, 0, 1);
-        const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, rr)));
-        const lon = Math.atan2(nx, nz), lat = Math.asin(clamp(ny, -1, 1));
-        const texc = sampleTex(tex, lon / (Math.PI * 2) + 0.5 + 0.14, 0.5 + lat / Math.PI);
-        let r, gg, b;
-
-        if (style === 'whisper') {
-          // Matte, slightly warm light gray moon lit softly from the right sun
-          const lx = 0.80, ly = -0.16, lz = 0.58;
-          const rawNdl = nx * lx + ny * ly + nz * lz;
-          const wrap = clamp(rawNdl * 0.55 + 0.45, 0, 1);
-          const light = 0.68 + 0.40 * Math.pow(wrap, 0.85);
-          const alb = texc[0] / 212;
-          let v = 224 * alb * light;
-          // Gentle cool-gray left limb -> warm cream-white sunlit right limb
-          const right = clamp(nx * 0.62 + 0.42, 0, 1);
-          r = v * lerp(0.91, 1.035, right);
-          gg = v * lerp(0.95, 1.015, right);
-          b = v * lerp(1.015, 0.965, right);
-          // Subtle sunlit rim warmth on right edge (no harsh blown-out clip)
-          const warm = Math.pow(clamp(nx, 0, 1), 1.8) * 0.24;
-          r = lerp(r, Math.min(248, r + 26), warm);
-          gg = lerp(gg, Math.min(246, gg + 20), warm);
-          b = lerp(b, Math.min(238, b + 8), warm);
-          // Very soft matte limb darkening
-          const limb = Math.pow(1 - nz, 2.4);
-          r -= limb * 14; gg -= limb * 12; b -= limb * 8;
-        } else {
-          const lx = 0.74, ly = -0.16, lz = 0.64;
-          const ndl = clamp(nx * lx + ny * ly + nz * lz, 0, 1);
-          const light = 0.78 + 0.38 * Math.pow(ndl, 0.85);
-          const hx = lx, hy = ly, hz = lz + 1, hl = Math.hypot(hx, hy, hz);
-          const spec = Math.pow(clamp((nx * hx + ny * hy + nz * hz) / hl, 0, 1), 18) * 0.28;
-          r = texc[0] * light + spec * 62; gg = texc[1] * light + spec * 58; b = texc[2] * light + spec * 46;
-          r += ndl * 8; gg += ndl * 5;
-          const ls = clamp(-nx, 0, 1);
-          r -= ls * 12; gg -= ls * 12; b -= ls * 10;
-        }
-
-        if (dark > 0.001) {
-          const rim = Math.pow(1 - nz, 2.15);
-          if (style === 'whisper') {
-            // Deep round dark navy eclipse disk with subtle matte lunar maria
-            const texDelta = (texc[0] - 195) * 0.14;
-            let dr = 19 + texDelta, dg = 26 + texDelta * 1.05, db = 44 + texDelta * 1.2;
-            const patch = Math.exp(-((nx - 0.30) * (nx - 0.30) + (ny - 0.38) * (ny - 0.38)) / 0.28) * 8;
-            dr += patch; dg += patch * 1.05; db += patch * 1.25;
-            r = lerp(r, dr, dark); gg = lerp(gg, dg, dark); b = lerp(b, db, dark);
-          } else {
-            const base = 18 + (texc[0] - 170) * 0.035;
-            const rimBoost = rim * (0.62 + 0.38 * clamp(-ny * 0.35 + 0.55, 0, 1));
-            let dr = base + 4 + rimBoost * 168, dg = base + 5 + rimBoost * 172, db = base + 10 + rimBoost * 186;
-            const leftCool = clamp(-nx, 0, 1);
-            dr = lerp(dr, dr * 0.72 + 18, leftCool * 0.55);
-            dg = lerp(dg, dg * 0.78 + 24, leftCool * 0.55);
-            db = lerp(db, db * 0.95 + 42, leftCool * 0.7);
-            r = lerp(r, dr, dark); gg = lerp(gg, dg, dark); b = lerp(b, db, dark);
-            if (crescent > 0.01) {
-              const right = clamp(nx, 0, 1);
-              const limb = Math.pow(1 - nz, 1.35);
-              const warm = crescent * Math.pow(right, 1.15) * (0.25 + 0.75 * limb);
-              r = lerp(r, Math.min(255, r * 0.55 + 210), warm * 0.92);
-              gg = lerp(gg, Math.min(255, gg * 0.42 + 128), warm * 0.88);
-              b = lerp(b, Math.min(255, b * 0.28 + 42), warm * 0.9);
-            }
-          }
-        }
-        data[i] = clamp(r, 0, 255); data[i + 1] = clamp(gg, 0, 255); data[i + 2] = clamp(b, 0, 255);
-        data[i + 3] = Math.round(255 * edge);
+        const nx = (x + 0.5 - S / 2) / R;
+        if (nx * nx + ny * ny <= 1.014) idxList.push(y * S + x);
       }
     }
-    g.putImageData(img, 0, 0);
-    return c;
+    const N = idxList.length;
+    const pixIdx = new Int32Array(N);
+    const lonBase = new Float32Array(N);
+    const latRow = new Int32Array(N);
+    const edgeA = new Uint8Array(N);
+
+    // Precomputed fixed sphere lighting & limb darkening for Whisper moon
+    const wLitR = new Float32Array(N);
+    const wLitG = new Float32Array(N);
+    const wLitB = new Float32Array(N);
+    const wWarm = new Float32Array(N);
+    const wLimb = new Float32Array(N);
+    const wDarkPatch = new Float32Array(N);
+
+    // Precomputed fixed sphere lighting for Sergi moon
+    const sLight = new Float32Array(N);
+    const sSpec = new Float32Array(N);
+    const sNdl = new Float32Array(N);
+    const sLs = new Float32Array(N);
+    const sRimBoost = new Float32Array(N);
+    const sLeftCool = new Float32Array(N);
+    const sCrescent = new Float32Array(N);
+
+    for (let k = 0; k < N; k++) {
+      const p = idxList[k];
+      const y = (p / S) | 0, x = p - y * S;
+      const nx = (x + 0.5 - S / 2) / R, ny = (y + 0.5 - S / 2) / R;
+      const rr = nx * nx + ny * ny;
+      const edge = clamp((1.014 - rr) / 0.028, 0, 1);
+      const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, rr)));
+      const lon = Math.atan2(nx, nz);
+      const lat = Math.asin(clamp(ny, -1, 1));
+
+      pixIdx[k] = p * 4;
+      lonBase[k] = lon / (Math.PI * 2) + 0.5 + 0.14;
+      latRow[k] = Math.min(TH - 1, Math.max(0, Math.floor((0.5 + lat / Math.PI) * TH))) * TW;
+      edgeA[k] = Math.round(255 * edge);
+
+      // Whisper fixed sphere lighting (soft sunlit right, cool matte left)
+      const lx = 0.80, ly = -0.16, lz = 0.58;
+      const rawNdl = nx * lx + ny * ly + nz * lz;
+      const wrap = clamp(rawNdl * 0.55 + 0.45, 0, 1);
+      const light = (0.68 + 0.40 * Math.pow(wrap, 0.85)) * (224 / 212);
+      const right = clamp(nx * 0.62 + 0.42, 0, 1);
+      wLitR[k] = light * lerp(0.91, 1.035, right);
+      wLitG[k] = light * lerp(0.95, 1.015, right);
+      wLitB[k] = light * lerp(1.015, 0.965, right);
+      wWarm[k] = Math.pow(clamp(nx, 0, 1), 1.8) * 0.24;
+      wLimb[k] = Math.pow(1 - nz, 2.4);
+      wDarkPatch[k] = Math.exp(-((nx - 0.30) * (nx - 0.30) + (ny - 0.38) * (ny - 0.38)) / 0.28) * 8;
+
+      // Sergi fixed sphere lighting
+      const slx = 0.74, sly = -0.16, slz = 0.64;
+      const ndl = clamp(nx * slx + ny * sly + nz * slz, 0, 1);
+      sLight[k] = 0.78 + 0.38 * Math.pow(ndl, 0.85);
+      const hx = slx, hy = sly, hz = slz + 1, hl = Math.hypot(hx, hy, hz);
+      sSpec[k] = Math.pow(clamp((nx * hx + ny * hy + nz * hz) / hl, 0, 1), 18) * 0.28;
+      sNdl[k] = ndl;
+      sLs[k] = clamp(-nx, 0, 1);
+      const rim = Math.pow(1 - nz, 2.15);
+      sRimBoost[k] = rim * (0.62 + 0.38 * clamp(-ny * 0.35 + 0.55, 0, 1));
+      sLeftCool[k] = clamp(-nx, 0, 1);
+      const rRight = clamp(nx, 0, 1);
+      sCrescent[k] = Math.pow(rRight, 1.15) * (0.25 + 0.75 * Math.pow(1 - nz, 1.35));
+    }
+
+    moonLUT = {
+      N, pixIdx, lonBase, latRow, edgeA,
+      wLitR, wLitG, wLitB, wWarm, wLimb, wDarkPatch,
+      sLight, sSpec, sNdl, sLs, sRimBoost, sLeftCool, sCrescent
+    };
+    moonCanvas = mkCanvas(S, S);
+    moonCtx = moonCanvas.getContext('2d');
+    moonImg = moonCtx.createImageData(S, S);
   }
 
-  let moonLight = null, moonDark = null, sergiLight = null, sergiDark = null, sergiCrescent = null;
+  function updateMoonCanvas(style, rotRad, dk, duskDim, crescent) {
+    const key = style + '|' + (rotRad * 500 | 0) + '|' + (dk * 200 | 0) + '|' + (duskDim * 100 | 0) + '|' + (crescent * 100 | 0);
+    if (key === lastMoonKey) return;
+    lastMoonKey = key;
+
+    const L = moonLUT;
+    const data = moonImg.data;
+    const N = L.N;
+    const uShift = -rotRad / (Math.PI * 2); // positive rotRad moves front-face features right (rolling right)
+    const twMask = TW - 1; // TW = 512, power of 2!
+
+    if (style === 'whisper') {
+      const gray = texWhisperGray;
+      const dimMul = 1 - duskDim * 0.52;
+      const dimCoolB = 1 + duskDim * 0.12;
+      for (let k = 0; k < N; k++) {
+        let u = L.lonBase[k] + uShift;
+        u = u - Math.floor(u);
+        const uf = u * TW;
+        const u0 = uf | 0;
+        const u1 = (u0 + 1) & twMask;
+        const fu = uf - u0;
+        const row = L.latRow[k];
+        const alb = gray[row + u0] + (gray[row + u1] - gray[row + u0]) * fu;
+
+        let r = alb * L.wLitR[k];
+        let g = alb * L.wLitG[k];
+        let b = alb * L.wLitB[k];
+        const warm = L.wWarm[k] * (1 - duskDim * 0.55);
+        if (warm > 0.001) {
+          r += (Math.min(248, r + 26) - r) * warm;
+          g += (Math.min(246, g + 20) - g) * warm;
+          b += (Math.min(238, b + 8) - b) * warm;
+        }
+        const limb = L.wLimb[k];
+        r = (r - limb * 14) * dimMul;
+        g = (g - limb * 12) * dimMul;
+        b = (b - limb * 8) * dimMul * dimCoolB;
+
+        if (dk > 0.001) {
+          // Dark navy eclipse disk with subtle rotating lunar maria still faintly visible
+          const texDelta = (alb - 195) * 0.16;
+          const patch = L.wDarkPatch[k];
+          const dr = 19 + texDelta + patch;
+          const dg = 26 + texDelta * 1.05 + patch * 1.05;
+          const db = 44 + texDelta * 1.2 + patch * 1.25;
+          r += (dr - r) * dk;
+          g += (dg - g) * dk;
+          b += (db - b) * dk;
+        }
+
+        const idx = L.pixIdx[k];
+        data[idx] = r < 0 ? 0 : r > 255 ? 255 : r;
+        data[idx + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+        data[idx + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+        data[idx + 3] = L.edgeA[k];
+      }
+    } else {
+      const rgb = texSergiRGB;
+      for (let k = 0; k < N; k++) {
+        let u = L.lonBase[k] + uShift;
+        u = u - Math.floor(u);
+        const u0 = (u * TW) | 0;
+        const ti = (L.latRow[k] + u0) * 3;
+        const t0 = rgb[ti], t1 = rgb[ti + 1], t2 = rgb[ti + 2];
+        const l = L.sLight[k], sp = L.sSpec[k], ndl = L.sNdl[k], ls = L.sLs[k];
+        let r = t0 * l + sp * 62 + ndl * 8 - ls * 12;
+        let g = t1 * l + sp * 58 + ndl * 5 - ls * 12;
+        let b = t2 * l + sp * 46 - ls * 10;
+
+        if (dk > 0.001) {
+          const base = 18 + (t0 - 170) * 0.035;
+          const rb = L.sRimBoost[k];
+          let dr = base + 4 + rb * 168;
+          let dg = base + 5 + rb * 172;
+          let db = base + 10 + rb * 186;
+          const lc = L.sLeftCool[k];
+          dr += (dr * 0.72 + 18 - dr) * lc * 0.55;
+          dg += (dg * 0.78 + 24 - dg) * lc * 0.55;
+          db += (db * 0.95 + 42 - db) * lc * 0.7;
+          r += (dr - r) * dk;
+          g += (dg - g) * dk;
+          b += (db - b) * dk;
+          if (crescent > 0.01) {
+            const wm = crescent * L.sCrescent[k];
+            r += (Math.min(255, r * 0.55 + 210) - r) * wm * 0.92;
+            g += (Math.min(255, g * 0.42 + 128) - g) * wm * 0.88;
+            b += (Math.min(255, b * 0.28 + 42) - b) * wm * 0.9;
+          }
+        }
+        const idx = L.pixIdx[k];
+        data[idx] = r < 0 ? 0 : r > 255 ? 255 : r;
+        data[idx + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+        data[idx + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+        data[idx + 3] = L.edgeA[k];
+      }
+    }
+    moonCtx.putImageData(moonImg, 0, 0);
+  }
+
   function buildMoons() {
     buildTextures();
-    moonLight = renderSphere(420, 'whisper', 0, 0);
-    moonDark = renderSphere(420, 'whisper', 1, 0);
-    sergiLight = renderSphere(360, 'sergi', 0, 0);
-    sergiDark = renderSphere(360, 'sergi', 1, 0);
-    sergiCrescent = renderSphere(360, 'sergi', 1, 0.8);
+    buildMoonLUT();
   }
 
   // ---------- layout (strict 1:1 circular geometry, ~2.17:1 capsule) ----------
   function layout() {
-    const vw = W, vh = H;
-    if (mode === 'original') {
-      const s = Math.min(1, (vw - 36) / 500, (vh - 120) / 260);
-      const cw = 480 * s, ch = 220 * s;
-      const cx = vw / 2, cy = vh / 2 - 24 * s;
-      const moonR = 88 * s;
-      const pad = Math.max(6, (ch - 16 * s) * 0.06) + 10 * s;
-      const left = cx - cw / 2 + pad + moonR;
-      const right = cx + cw / 2 - pad - moonR;
-      return { x: cx - cw / 2, y: cy - ch / 2, cw, ch, cx, cy, moonR, moonX: lerp(left, right, t), moonY: cy, sunX: right, sunY: cy, left, right, pad, s, horizon: cy };
-    }
-    // Match original framing (~68% width, ~42% height, exact 2.17:1 aspect ratio)
-    const isNarrow = vw < 560;
-    const maxW = isNarrow ? Math.min(vw * 0.88, 350) : Math.min(vw * 0.72, 720);
-    const maxH = isNarrow ? Math.min(vh * 0.40, 172) : Math.min(vh * 0.54, 320);
+    const narrow = W < 560;
+    const maxW = narrow ? Math.min(W * 0.90, 440) : Math.min(W * 0.60, 620);
+    const maxH = narrow ? Math.min(H * 0.42, 240) : Math.min(H * 0.48, 290);
     const RATIO = 2.17;
     let cw = maxW, ch = cw / RATIO;
     if (ch > maxH) { ch = maxH; cw = ch * RATIO; }
-    const cx = vw / 2, cy = vh / 2 - Math.min(12, vh * 0.02);
+    const cx = W * 0.5, cy = H * 0.49;
     const x = cx - cw / 2, y = cy - ch / 2;
-    // Moon knob: smaller than capsule height with an exact concentric inset inside the glass rim
-    const moonR = ch * 0.405;
-    const pad = ch * 0.5 - moonR; // concentric with left/right semicircular endcaps!
-    const left = x + ch * 0.5;
-    const right = x + cw - ch * 0.5;
-    const horizon = y + ch * 0.595;
-    // Sun sits half-sunk right at the horizon behind the right endcap
+    const pad = ch * 0.088;
+    const moonR = ch * 0.412;
+    const left = x + pad + moonR;
+    const right = x + cw - pad - moonR;
+    const horizon = y + ch * 0.61;
     return {
-      x, y, cw, ch, cx, cy, moonR,
-      moonX: lerp(left, right, t), moonY: cy,
-      sunX: right + ch * 0.01,
-      sunY: horizon - ch * 0.085,
+      cx, cy, x, y, cw, ch, s: cw / 620,
+      moonR,
+      moonX: lerp(left, right, t),
+      moonY: cy,
+      sunX: right,
+      sunY: horizon - ch * 0.055,
       sunR: ch * 0.385,
       left, right, pad, horizon
     };
   }
 
+  // Pure continuous functions of t — ZERO hard cuts on settled/threshold!
   function bgNightAmount() {
-    // Original keeps the outer studio backdrop light while the moon is crossing, turning dark near totality
-    let n = smooth(0.62, 0.96, t);
-    if (settled > 0.5) n = Math.max(n, smooth(0.15, 0.85, t));
-    return n;
+    return smooth(0.46, 0.95, t);
   }
   function sceneNightAmount() {
-    let n = smooth(0.32, 0.95, t);
-    if (settled > 0.5) n = Math.max(n, smooth(0.10, 0.80, t));
-    return n;
+    return smooth(0.26, 0.94, t);
+  }
+  function twilightAmount() {
+    // Peaks smoothly at dusk/dawn around t ~ 0.74 (matches warm taupe twilight at 1.80s & 7.50s)
+    const u = clamp((t - 0.42) / 0.54, 0, 1);
+    return Math.sin(u * Math.PI);
   }
 
   function capsulePath(L, inset, c) {
@@ -416,7 +508,7 @@
     c.closePath();
   }
 
-  // ---------- outer backdrop ----------
+  // ---------- outer backdrop (fully continuous day -> twilight -> night) ----------
   let outerStars = [];
   function buildOuterStars() {
     outerStars = [];
@@ -440,13 +532,18 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     } else {
-      // Warm smoky return tint when returning to light (matches ref_7.3)
-      const warm = clamp(Math.max(returnWarm, flare * 0.85, goldSpot * 0.7), 0, 1) * night;
+      const dusk = twilightAmount();
+      const warm = clamp(Math.max(returnWarm, returnFlare * 0.85, goldSpot * 0.7, entryFlare * 0.45), 0, 1) * night;
       const trDay = [243, 242, 239], blDay = [215, 221, 226];
       const trNight = mix([22, 30, 46], [56, 52, 58], warm);
       const blNight = mix([14, 19, 32], [38, 39, 49], warm);
-      const tr = mix(trDay, trNight, night);
-      const bl = mix(blDay, blNight, night);
+      let tr = mix(trDay, trNight, night);
+      let bl = mix(blDay, blNight, night);
+      // Warm dusty taupe-mauve twilight mid-transition (matches video 1.80s & 7.50s)
+      if (dusk > 0.005) {
+        tr = mix(tr, [150, 134, 130], dusk * 0.28);
+        bl = mix(bl, [118, 108, 108], dusk * 0.26);
+      }
       const g = ctx.createLinearGradient(W, 0, 0, H);
       g.addColorStop(0, rgba(tr, 1));
       g.addColorStop(0.55, rgba(mix(tr, bl, 0.48), 1));
@@ -454,10 +551,9 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
 
-      if (night > 0.05) {
-        // Subtle cosmic nebula softness behind the capsule
+      if (night > 0.02) {
         const neb = ctx.createRadialGradient(L.moonX, L.moonY, L.moonR * 0.5, L.cx, L.cy, Math.max(W, H) * 0.55);
-        const nebCol = mix([32, 46, 74], [82, 66, 58], warm);
+        const nebCol = mix([32, 46, 74], [86, 68, 58], warm);
         neb.addColorStop(0, rgba(nebCol, 0.30 * night));
         neb.addColorStop(1, rgba(nebCol, 0));
         ctx.fillStyle = neb;
@@ -465,8 +561,8 @@
       }
     }
 
-    if (night > 0.04) {
-      const starFade = night * (1 - clamp(flare * 0.55, 0, 0.55));
+    if (night > 0.02) {
+      const starFade = smooth(0.05, 0.85, night) * (1 - clamp(returnFlare * 0.55, 0, 0.55));
       ctx.save();
       for (const s of outerStars) {
         const tw = 0.78 + 0.22 * Math.sin(time * 1.2 + s.tw);
@@ -479,7 +575,6 @@
     }
   }
 
-  // ---------- seascape (pre-rendered day & night, cross-faded) ----------
   let sceneDay = null, sceneNight = null, sceneKey = '';
 
   function paintScene(L, night) {
@@ -732,6 +827,7 @@
     return c;
   }
 
+
   function ensureScenes(L) {
     const key = Math.round(L.cw) + 'x' + Math.round(L.ch) + ':' + dpr;
     if (sceneKey === key && sceneDay && sceneNight) return;
@@ -740,14 +836,17 @@
     sceneNight = paintScene(L, true);
   }
 
+  // Fully continuous shadow — NO night > 0.5 hard cut!
   function drawCapsuleShadow(L, night) {
     ctx.save();
     capsulePath(L, 0.5);
-    ctx.shadowColor = night > 0.5 ? 'rgba(0, 0, 0, 0.55)' : 'rgba(30, 42, 56, 0.24)';
-    ctx.shadowBlur = L.ch * (night > 0.5 ? 0.12 : 0.10);
+    const shCol = mix([30, 42, 56], [0, 0, 0], night);
+    const shAlpha = lerp(0.24, 0.55, night);
+    ctx.shadowColor = rgba(shCol, shAlpha);
+    ctx.shadowBlur = L.ch * lerp(0.10, 0.12, night);
     ctx.shadowOffsetX = -L.ch * 0.015;
     ctx.shadowOffsetY = L.ch * 0.042;
-    ctx.fillStyle = night > 0.5 ? '#101624' : '#c8ced4';
+    ctx.fillStyle = rgba(mix([200, 206, 212], [16, 22, 36], night), 1);
     ctx.fill();
     ctx.restore();
   }
@@ -763,62 +862,54 @@
       ctx.drawImage(sceneNight, L.x, L.y, L.cw, L.ch);
       ctx.globalAlpha = 1;
     }
-    // Gentle sky darkening right as the moon covers the sun
-    const dusk = smooth(0.45, 0.92, t) * (1 - sNight * 0.65);
-    if (dusk > 0.01) {
-      ctx.fillStyle = 'rgba(20, 28, 44,' + (dusk * 0.14).toFixed(3) + ')';
+    // Subtle dimming even on short pushes (eases smoothly back to 0) + mauve dusk tint near totality
+    const shortDim = smooth(0.06, 0.55, t) * (1 - sNight) * 0.09;
+    const dusk = twilightAmount() * 0.16;
+    if (shortDim + dusk > 0.003) {
+      const tint = mix([24, 34, 52], [96, 58, 66], clamp(dusk * 3.5, 0, 1));
+      ctx.fillStyle = rgba(tint, shortDim + dusk);
       ctx.fillRect(L.x, L.y, L.cw, L.ch);
     }
     ctx.restore();
   }
 
-  // ---------- glass rim ----------
+  // Fully continuous glass rim — ZERO night < 0.5 hard cuts!
   function drawGlass(L, night) {
     const h = L.ch;
     ctx.save();
     const rimW = Math.max(1.5, h * 0.017);
 
-    // Outer glass bevel rim: bright top, darker lower-left, warm reflection bottom-right
     capsulePath(L, rimW * 0.45);
     const rim = ctx.createLinearGradient(L.x, L.y, L.x + L.cw * 0.25, L.y + h);
-    if (night < 0.5) {
-      rim.addColorStop(0, 'rgba(252, 250, 246,' + (0.94 - night * 0.35).toFixed(3) + ')');
-      rim.addColorStop(0.35, 'rgba(174, 178, 182, 0.82)');
-      rim.addColorStop(0.72, 'rgba(104, 108, 114, 0.78)');
-      rim.addColorStop(1, 'rgba(218, 212, 200, 0.88)');
-    } else {
-      rim.addColorStop(0, 'rgba(196, 212, 232, 0.68)');
-      rim.addColorStop(0.5, 'rgba(104, 124, 152, 0.48)');
-      rim.addColorStop(1, 'rgba(148, 168, 194, 0.58)');
-    }
+    rim.addColorStop(0, rgba(mix([252, 250, 246], [196, 212, 232], night), lerp(0.94, 0.68, night)));
+    rim.addColorStop(0.38, rgba(mix([174, 178, 182], [116, 136, 162], night), lerp(0.82, 0.52, night)));
+    rim.addColorStop(0.72, rgba(mix([104, 108, 114], [104, 124, 152], night), lerp(0.78, 0.48, night)));
+    rim.addColorStop(1, rgba(mix([218, 212, 200], [148, 168, 194], night), lerp(0.88, 0.58, night)));
     ctx.strokeStyle = rim;
     ctx.lineWidth = rimW;
     ctx.stroke();
 
-    // Inner dark glass thickness groove
     capsulePath(L, rimW * 1.15);
-    ctx.strokeStyle = night < 0.5 ? 'rgba(34, 44, 58, 0.34)' : 'rgba(6, 10, 20, 0.58)';
+    ctx.strokeStyle = rgba(mix([34, 44, 58], [6, 10, 20], night), lerp(0.34, 0.58, night));
     ctx.lineWidth = Math.max(1, h * 0.008);
     ctx.stroke();
 
-    // Inner bright specular glass edge
     capsulePath(L, rimW * 1.9);
     const inner = ctx.createLinearGradient(0, L.y, 0, L.y + h);
-    inner.addColorStop(0, 'rgba(255,255,255,' + (night < 0.5 ? 0.72 : 0.46) + ')');
-    inner.addColorStop(0.5, 'rgba(215, 228, 242,' + (night < 0.5 ? 0.22 : 0.18) + ')');
-    inner.addColorStop(1, 'rgba(255,255,255,' + (night < 0.5 ? 0.46 : 0.30) + ')');
+    inner.addColorStop(0, 'rgba(255,255,255,' + lerp(0.72, 0.46, night).toFixed(3) + ')');
+    inner.addColorStop(0.5, 'rgba(215, 228, 242,' + lerp(0.22, 0.18, night).toFixed(3) + ')');
+    inner.addColorStop(1, 'rgba(255,255,255,' + lerp(0.46, 0.30, night).toFixed(3) + ')');
     ctx.strokeStyle = inner;
     ctx.lineWidth = Math.max(0.9, h * 0.0065);
     ctx.stroke();
 
-    // Top specular highlight streak
     ctx.beginPath();
     const hx0 = L.x + h * 0.55, hx1 = L.x + L.cw - h * 0.55;
     const hy = L.y + rimW * 0.55;
     const hg = ctx.createLinearGradient(hx0, 0, hx1, 0);
     hg.addColorStop(0, 'rgba(255,255,255,0)');
-    hg.addColorStop(0.28, 'rgba(255,255,255,' + (0.82 - night * 0.28).toFixed(3) + ')');
-    hg.addColorStop(0.72, 'rgba(255,255,255,' + (0.68 - night * 0.24).toFixed(3) + ')');
+    hg.addColorStop(0.28, 'rgba(255,255,255,' + lerp(0.82, 0.54, night).toFixed(3) + ')');
+    hg.addColorStop(0.72, 'rgba(255,255,255,' + lerp(0.68, 0.44, night).toFixed(3) + ')');
     hg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.strokeStyle = hg;
     ctx.lineWidth = Math.max(1, h * 0.0055);
@@ -830,13 +921,12 @@
   // ---------- moon / eclipse disk ----------
   function drawCorona(L, dk) {
     const r = L.moonR;
-    const warmBurst = clamp(Math.max(vortex * (1 - ring * 0.85), flare * 0.7, goldSpot * 0.6), 0, 1);
+    const warmBurst = clamp(Math.max(vortex * (1 - smooth(0.15, 0.65, morph)), entryFlare * 0.85, returnFlare * 0.85, goldSpot * 0.65), 0, 1);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Cool soft atmospheric halo when settled into ring
     const coolAlpha = dk * (1 - warmBurst * 0.55);
-    if (coolAlpha > 0.01) {
+    if (coolAlpha > 0.005) {
       const g = ctx.createRadialGradient(L.moonX, L.moonY, r * 0.96, L.moonX, L.moonY, r * 1.65);
       g.addColorStop(0, 'rgba(232, 244, 255,' + (0.48 * coolAlpha).toFixed(3) + ')');
       g.addColorStop(0.14, 'rgba(200, 224, 246,' + (0.18 * coolAlpha).toFixed(3) + ')');
@@ -846,8 +936,7 @@
       ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r * 1.65, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Warm golden-amber eclipse corona during vortex burst & return
-    if (warmBurst > 0.01) {
+    if (warmBurst > 0.005) {
       const wg = ctx.createRadialGradient(L.moonX, L.moonY, r * 0.97, L.moonX, L.moonY, r * 1.75);
       wg.addColorStop(0, 'rgba(255, 244, 214,' + (0.62 * warmBurst * dk).toFixed(3) + ')');
       wg.addColorStop(0.12, 'rgba(245, 190, 106,' + (0.30 * warmBurst * dk).toFixed(3) + ')');
@@ -861,58 +950,50 @@
 
   function drawMoon(L, night) {
     const r = L.moonR;
-    const dk = mode === 'variant' ? smooth(0.76, 0.985, t) : 0;
-    const warmBurst = clamp(Math.max(vortex * (1 - ring * 0.85), flare * 0.7, goldSpot * 0.6), 0, 1);
+    const dk = smooth(0.70, 0.965, t);
+    const duskDim = smooth(0.36, 0.86, t) * (1 - dk * 0.65);
+    const warmBurst = clamp(Math.max(vortex * (1 - smooth(0.15, 0.65, morph)), entryFlare * 0.85, returnFlare * 0.85, goldSpot * 0.65), 0, 1);
 
     ctx.save();
-    if (mode === 'variant') {
-      // Soft shadow beneath moon on water
-      ctx.save();
-      capsulePath(L, L.ch * 0.012);
-      ctx.clip();
-      const sh = ctx.createRadialGradient(L.moonX - r * 0.08, L.moonY + r * 0.94, r * 0.15, L.moonX - r * 0.08, L.moonY + r * 0.94, r * 0.92);
-      sh.addColorStop(0, 'rgba(14, 26, 38,' + (0.30 * (1 - dk)).toFixed(3) + ')');
-      sh.addColorStop(1, 'rgba(14, 26, 38, 0)');
-      ctx.fillStyle = sh;
-      ctx.beginPath();
-      ctx.ellipse(L.moonX - r * 0.08, L.moonY + r * 0.94, r * 0.88, r * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    // Soft shadow beneath moon on water
+    ctx.save();
+    capsulePath(L, L.ch * 0.012);
+    ctx.clip();
+    const sh = ctx.createRadialGradient(L.moonX - r * 0.08, L.moonY + r * 0.94, r * 0.15, L.moonX - r * 0.08, L.moonY + r * 0.94, r * 0.92);
+    sh.addColorStop(0, 'rgba(14, 26, 38,' + (0.30 * (1 - dk)).toFixed(3) + ')');
+    sh.addColorStop(1, 'rgba(14, 26, 38, 0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(L.moonX - r * 0.08, L.moonY + r * 0.94, r * 0.88, r * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    if (dk > 0.02) drawCorona(L, dk);
+    if (dk > 0.005) drawCorona(L, dk);
 
-    // Draw perfectly round moon / eclipse disk
+    // 3D rolling moon sphere tied directly to position t (works during drag, snap, short push)
+    updateMoonCanvas('whisper', t * MOON_ROT_MAX, dk, duskDim, 0);
     ctx.save();
     ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(moonLight, L.moonX - r, L.moonY - r, r * 2, r * 2);
-    if (dk > 0.001) {
-      ctx.globalAlpha = dk;
-      ctx.drawImage(moonDark, L.moonX - r, L.moonY - r, r * 2, r * 2);
-      ctx.globalAlpha = 1;
-    }
+    ctx.drawImage(moonCanvas, L.moonX - r, L.moonY - r, r * 2, r * 2);
     ctx.restore();
 
     // Crisp bright thin rim around the dark eclipse disk
-    if (dk > 0.02) {
+    if (dk > 0.005) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const rimCol = mix([236, 246, 255], [255, 244, 214], warmBurst);
       const glowCol = mix([188, 220, 244], [246, 194, 114], warmBurst);
 
-      // Razor-crisp bright inner rim
       ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r + 0.5, 0, Math.PI * 2);
       ctx.strokeStyle = rgba(rimCol, 0.96 * dk);
       ctx.lineWidth = Math.max(1.3, r * 0.015);
       ctx.stroke();
 
-      // Soft narrow outer rim sheath (smooth, no spiky eyelashes)
       ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r + r * 0.016, 0, Math.PI * 2);
       ctx.strokeStyle = rgba(glowCol, (0.24 + warmBurst * 0.16) * dk);
       ctx.lineWidth = Math.max(1.8, r * (0.028 + warmBurst * 0.018));
       ctx.stroke();
 
-      // Subtle feathered corona wisps (very soft, short, mostly visible during warm burst)
       const wispAlpha = (0.09 + warmBurst * 0.24) * dk;
       const n = 96;
       for (let i = 0; i < n; i++) {
@@ -1039,8 +1120,9 @@
     ringSprite = { c, ext };
   }
 
+
   function drawRingHalf(L, front, alpha) {
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.005) return;
     buildRingSprite(L);
     const R = L.moonR;
     ctx.save();
@@ -1065,7 +1147,7 @@
   }
 
   function drawRingBack(L, alpha) {
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.005) return;
     ctx.save();
     ctx.beginPath();
     ctx.rect(-10, -10, W + 20, H + 20);
@@ -1075,24 +1157,25 @@
     ctx.restore();
   }
 
-  // Crisp 4-point cross star glint along the right front arc of the ring
-  function drawGlint(L) {
-    if (glint < 0 || glint > 1 || ring < 0.55) return;
-    // Glides across the right front arc; at glint=0.5 sits right on the front-right ring arc near the disk limb
-    const th = lerp(0.72, 0.04, glint);
-    const [x, y] = ringPoint(th, L, 0.90);
-    const fade = Math.sin(glint * Math.PI);
+  // Crisp 4-point cross star glint gliding along the FULL front arc (7 o'clock -> 6 o'clock -> 3 o'clock, matches video 4.60s-5.15s)
+  function drawGlint(L, ringAlpha) {
+    if (glint < 0 || glint > 1 || ringAlpha < 0.25) return;
+    const gEase = ease(glint);
+    const th = lerp(2.55, 0.04, gEase);
+    const [x, y] = ringPoint(th, L, 0.91);
+    const fade = Math.pow(Math.sin(glint * Math.PI), 1.2) * ringAlpha;
+    if (fade <= 0.005) return;
     const R = L.moonR;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(x, y, 0, x, y, R * 0.36);
+    const halo = ctx.createRadialGradient(x, y, 0, x, y, R * 0.38);
     halo.addColorStop(0, 'rgba(255, 255, 255,' + (0.98 * fade).toFixed(3) + ')');
     halo.addColorStop(0.14, 'rgba(220, 240, 255,' + (0.58 * fade).toFixed(3) + ')');
     halo.addColorStop(0.45, 'rgba(165, 210, 245,' + (0.14 * fade).toFixed(3) + ')');
     halo.addColorStop(1, 'rgba(165, 210, 245, 0)');
     ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(x, y, R * 0.36, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, R * 0.38, 0, Math.PI * 2); ctx.fill();
 
     const spike = (ang, len, wdt) => {
       ctx.save();
@@ -1109,28 +1192,26 @@
       ctx.closePath(); ctx.fill();
       ctx.restore();
     };
-    // Crisp 4-point cross star (horizontal + vertical + subtle short diagonals)
-    spike(0, R * (0.48 * fade + 0.08), Math.max(1.2, R * 0.017));
-    spike(Math.PI / 2, R * (0.38 * fade + 0.06), Math.max(1.1, R * 0.015));
+    spike(0, R * (0.48 * fade + 0.06), Math.max(1.2, R * 0.017));
+    spike(Math.PI / 2, R * (0.38 * fade + 0.05), Math.max(1.1, R * 0.015));
     spike(Math.PI / 4, R * 0.14 * fade, Math.max(0.7, R * 0.008));
     spike(-Math.PI / 4, R * 0.14 * fade, Math.max(0.7, R * 0.008));
     ctx.restore();
   }
 
-  // ---------- dense curved warm-gold swirling vortex ----------
+  // ---------- continuous warm-gold vortex <-> cyan cosmic stream <-> Saturn ring morph ----------
   let vortexParticles = [];
   function buildVortexParticles() {
     vortexParticles = [];
     const N = 1850;
     for (let i = 0; i < N; i++) {
-      const q = Math.pow(hash(i, 1.3), 0.92); // lacy individual streaks spilling far outside
+      const q = Math.pow(hash(i, 1.3), 0.92);
       const radFactor = 1.04 + q * 2.18;
       const ang0 = hash(i, 2.9) * Math.PI * 2;
       const speed = (0.34 + hash(i, 4.1) * 0.40) * (1.20 / (0.65 + q * 0.8));
       const sweep = (0.055 + Math.pow(hash(i, 5.7), 1.25) * 0.145) * (1.05 / (0.58 + q * 0.65));
       const drift = (hash(i, 7.3) - 0.38) * 0.045;
       const p = hash(i, 8.9);
-      // Warm gold, amber, honey, cream-white
       const col = p < 0.18 ? [255, 245, 218]
         : p < 0.52 ? [255, 210, 132]
         : p < 0.84 ? [228, 152, 68]
@@ -1140,27 +1221,40 @@
         : p < 0.84 ? [236, 104, 96]
         : p < 0.93 ? [214, 110, 180]
         : [140, 150, 236];
+      const ringK = 0.78 + hash(i, 15.1) * 0.25;
+      // Outer rim particles keep a faint warm copper tint; inner bands cool icy cyan-blue
+      const ringCol = ringK > 0.97 ? [214, 158, 112]
+        : p < 0.35 ? [210, 238, 255]
+        : [132, 198, 238];
       vortexParticles.push({
-        q, radFactor, ang0, speed, sweep, drift, col, origCol,
+        q, radFactor, ang0, speed, sweep, drift, col, origCol, ringCol,
         w: 0.45 + Math.pow(hash(i, 10.4), 1.8) * 1.05,
         a: (0.28 + hash(i, 11.8) * 0.52) * (0.65 + 0.35 * smooth(0.0, 0.18, q)) * (1 - q * 0.28),
         ringTh: hash(i, 13.5) * Math.PI * 2,
-        ringK: 0.80 + hash(i, 15.1) * 0.22
+        ringK,
+        ringSpin: (0.12 + hash(i, 17.3) * 0.14) * (ringK < 0.9 ? 1 : 0.7)
       });
     }
   }
 
-  function drawVortex(L, amount, morphK) {
-    if (amount <= 0.01) return;
+  function drawVortex(L, amount, morphVal) {
+    if (amount <= 0.004) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const cx = L.moonX, cy = L.moonY, R = L.moonR;
     const scaleW = Math.max(0.75, R / 115);
 
-    // Cohesive warm golden ambient glow behind the inner swirl
-    if (mode === 'variant' && morphK < 0.85) {
+    // Continuous 2-stage curve matching video 2.4s -> 3.2s -> 4.2s:
+    // 1) coolK: gold shifts to icy cyan-blue early (morph 0.05..0.52) while swirling slightly wider
+    // 2) condenseK: streaks smoothly travel & shrink into Saturn ring positions (morph 0.28..0.96)
+    const coolK = mode === 'variant' ? smooth(0.05, 0.55, morphVal) : 0;
+    const condenseK = mode === 'variant' ? smooth(0.28, 0.96, morphVal) : 0;
+    const expandK = mode === 'variant' ? Math.sin(clamp(morphVal * 1.25, 0, 1) * Math.PI) * 0.16 : 0;
+
+    // Warm golden haze smoothly cools & dissipates as morph increases
+    if (mode === 'variant' && coolK < 0.98) {
       const haze = ctx.createRadialGradient(cx, cy, R * 0.98, cx, cy, R * 2.55);
-      const ha = amount * (1 - morphK);
+      const ha = amount * (1 - coolK);
       haze.addColorStop(0, 'rgba(255, 222, 152,' + (0.14 * ha).toFixed(3) + ')');
       haze.addColorStop(0.32, 'rgba(228, 152, 68,' + (0.07 * ha).toFixed(3) + ')');
       haze.addColorStop(0.70, 'rgba(176, 104, 44,' + (0.025 * ha).toFixed(3) + ')');
@@ -1171,13 +1265,15 @@
 
     ctx.lineCap = 'round';
     const step = W < 560 ? 2 : 1;
+    const swirlTwist = condenseK * 1.35; // particles spiral gracefully into the ring plane
     for (let i = 0; i < vortexParticles.length; i += step) {
       const pt = vortexParticles[i];
-      const ang = pt.ang0 - time * pt.speed;
-      const r0 = R * pt.radFactor;
+      const ang = pt.ang0 - time * pt.speed - swirlTwist;
+      const r0 = R * pt.radFactor * (1 + expandK);
+      const sw = pt.sweep * lerp(1.0, 0.28, condenseK);
       const a0 = ang;
-      const a1 = ang + pt.sweep * 0.5;
-      const a2 = ang + pt.sweep;
+      const a1 = ang + sw * 0.5;
+      const a2 = ang + sw;
       const r1 = r0 * (1 + pt.drift * 0.5);
       const r2 = r0 * (1 + pt.drift);
 
@@ -1185,22 +1281,23 @@
       let x1 = cx + Math.cos(a1) * r1, y1 = cy + Math.sin(a1) * r1;
       let x2 = cx + Math.cos(a2) * r2, y2 = cy + Math.sin(a2) * r2;
 
-      if (mode === 'variant' && morphK > 0.01) {
-        const [rx, ry] = ringPoint(pt.ringTh, L, pt.ringK);
-        const [rx2, ry2] = ringPoint(pt.ringTh + 0.08, L, pt.ringK);
+      if (mode === 'variant' && condenseK > 0.004) {
+        const rTh = pt.ringTh - time * pt.ringSpin;
+        const [rx, ry] = ringPoint(rTh, L, pt.ringK);
+        const [rx2, ry2] = ringPoint(rTh + 0.055 * (1 - condenseK * 0.55), L, pt.ringK);
         const rmX = (rx + rx2) * 0.5, rmY = (ry + ry2) * 0.5;
-        x0 = lerp(x0, rx, morphK); y0 = lerp(y0, ry, morphK);
-        x1 = lerp(x1, rmX, morphK); y1 = lerp(y1, rmY, morphK);
-        x2 = lerp(x2, rx2, morphK); y2 = lerp(y2, ry2, morphK);
+        x0 = lerp(x0, rx, condenseK); y0 = lerp(y0, ry, condenseK);
+        x1 = lerp(x1, rmX, condenseK); y1 = lerp(y1, rmY, condenseK);
+        x2 = lerp(x2, rx2, condenseK); y2 = lerp(y2, ry2, condenseK);
       }
 
       let col = mode === 'original' ? pt.origCol : pt.col;
-      if (mode === 'variant' && morphK > 0.01) {
-        col = mix(col, [168, 214, 242], morphK);
+      if (mode === 'variant' && coolK > 0.004) {
+        col = mix(col, pt.ringCol, coolK);
       }
 
       ctx.strokeStyle = rgba(col, pt.a * amount);
-      ctx.lineWidth = pt.w * scaleW;
+      ctx.lineWidth = pt.w * scaleW * lerp(1.0, 0.72, condenseK);
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.quadraticCurveTo(x1, y1, x2, y2);
@@ -1209,17 +1306,56 @@
     ctx.restore();
   }
 
-  // ---------- return diamond-ring warm flare & horizontal lens streak ----------
+  // ---------- entry diamond-ring flare (top-right ~1:30-2 o'clock, matches video 1.95s-2.25s) ----------
+  function drawEntryFlare(L) {
+    if (entryFlare <= 0.005) return;
+    const R = L.moonR;
+    const ang = -0.62; // top-right limb
+    const x = L.moonX + Math.cos(ang) * R * 0.99;
+    const y = L.moonY + Math.sin(ang) * R * 0.99;
+    const f = entryFlare;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+
+    // Slanted thin anamorphic streak (+5 deg)
+    ctx.save();
+    ctx.rotate(0.088);
+    const w = Math.max(W * 0.52, L.cw * 0.85) * (0.4 + 0.6 * f);
+    const lg = ctx.createLinearGradient(-w, 0, w, 0);
+    lg.addColorStop(0, 'rgba(255, 232, 178, 0)');
+    lg.addColorStop(0.40, 'rgba(255, 240, 198,' + (0.34 * f).toFixed(3) + ')');
+    lg.addColorStop(0.50, 'rgba(255, 255, 245,' + (0.94 * f).toFixed(3) + ')');
+    lg.addColorStop(0.60, 'rgba(255, 240, 198,' + (0.34 * f).toFixed(3) + ')');
+    lg.addColorStop(1, 'rgba(255, 232, 178, 0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(-w, 0); ctx.lineTo(0, -R * 0.032); ctx.lineTo(w, 0); ctx.lineTo(0, R * 0.032);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.55);
+    core.addColorStop(0, 'rgba(255, 255, 250,' + (0.98 * f).toFixed(3) + ')');
+    core.addColorStop(0.22, 'rgba(255, 240, 196,' + (0.64 * f).toFixed(3) + ')');
+    core.addColorStop(0.55, 'rgba(244, 188, 102,' + (0.20 * f).toFixed(3) + ')');
+    core.addColorStop(1, 'rgba(232, 162, 68, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------- return diamond-ring warm flare & horizontal lens streak (bottom-right ~5 o'clock, matches video 7.20s-7.65s) ----------
   function drawGoldSpot(L) {
-    if (goldSpot <= 0.01) return;
-    const x = L.moonX + L.moonR * 0.24;
-    const y = L.moonY + L.moonR * 0.91;
+    if (goldSpot <= 0.005) return;
+    const x = L.moonX + L.moonR * 0.34;
+    const y = L.moonY + L.moonR * 0.90;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createRadialGradient(x, y, 0, x, y, L.moonR * 0.85);
-    g.addColorStop(0, 'rgba(255, 250, 224,' + (0.95 * goldSpot).toFixed(3) + ')');
-    g.addColorStop(0.22, 'rgba(255, 216, 140,' + (0.52 * goldSpot).toFixed(3) + ')');
-    g.addColorStop(0.55, 'rgba(232, 168, 78,' + (0.18 * goldSpot).toFixed(3) + ')');
+    g.addColorStop(0, 'rgba(255, 250, 224,' + (0.92 * goldSpot).toFixed(3) + ')');
+    g.addColorStop(0.22, 'rgba(255, 216, 140,' + (0.50 * goldSpot).toFixed(3) + ')');
+    g.addColorStop(0.55, 'rgba(232, 168, 78,' + (0.16 * goldSpot).toFixed(3) + ')');
     g.addColorStop(1, 'rgba(220, 148, 60, 0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, L.moonR * 0.85, 0, Math.PI * 2); ctx.fill();
@@ -1227,24 +1363,24 @@
   }
 
   function drawFlare(L) {
-    if (flare <= 0.01) return;
-    const x = L.moonX + L.moonR * 0.24;
-    const y = L.moonY + L.moonR * 0.91;
+    if (returnFlare <= 0.005) return;
+    const f = returnFlare;
+    const x = L.moonX + L.moonR * 0.34;
+    const y = L.moonY + L.moonR * 0.90;
     const R = L.moonR;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(x, y);
 
-    // Slightly tilted (+3.2 deg) razor-thin horizontal anamorphic lens streak
     ctx.save();
     ctx.rotate(0.056);
-    const w = Math.max(W * 0.65, L.cw * 0.95) * (0.45 + 0.55 * flare);
+    const w = Math.max(W * 0.65, L.cw * 0.95) * (0.45 + 0.55 * f);
     const sheath = ctx.createLinearGradient(-w, 0, w, 0);
     sheath.addColorStop(0, 'rgba(255, 220, 148, 0)');
-    sheath.addColorStop(0.36, 'rgba(255, 232, 174,' + (0.28 * flare).toFixed(3) + ')');
-    sheath.addColorStop(0.5, 'rgba(255, 252, 236,' + (0.72 * flare).toFixed(3) + ')');
-    sheath.addColorStop(0.64, 'rgba(255, 232, 174,' + (0.28 * flare).toFixed(3) + ')');
+    sheath.addColorStop(0.36, 'rgba(255, 232, 174,' + (0.28 * f).toFixed(3) + ')');
+    sheath.addColorStop(0.5, 'rgba(255, 252, 236,' + (0.72 * f).toFixed(3) + ')');
+    sheath.addColorStop(0.64, 'rgba(255, 232, 174,' + (0.28 * f).toFixed(3) + ')');
     sheath.addColorStop(1, 'rgba(255, 220, 148, 0)');
     ctx.fillStyle = sheath;
     ctx.beginPath();
@@ -1253,20 +1389,19 @@
 
     const coreLine = ctx.createLinearGradient(-w * 0.85, 0, w * 0.85, 0);
     coreLine.addColorStop(0, 'rgba(255, 245, 214, 0)');
-    coreLine.addColorStop(0.42, 'rgba(255, 250, 232,' + (0.62 * flare).toFixed(3) + ')');
-    coreLine.addColorStop(0.5, 'rgba(255, 255, 250,' + (0.98 * flare).toFixed(3) + ')');
-    coreLine.addColorStop(0.58, 'rgba(255, 250, 232,' + (0.62 * flare).toFixed(3) + ')');
+    coreLine.addColorStop(0.42, 'rgba(255, 250, 232,' + (0.62 * f).toFixed(3) + ')');
+    coreLine.addColorStop(0.5, 'rgba(255, 255, 250,' + (0.98 * f).toFixed(3) + ')');
+    coreLine.addColorStop(0.58, 'rgba(255, 250, 232,' + (0.62 * f).toFixed(3) + ')');
     coreLine.addColorStop(1, 'rgba(255, 245, 214, 0)');
     ctx.fillStyle = coreLine;
     ctx.fillRect(-w * 0.85, -1.1, w * 1.7, 2.2);
     ctx.restore();
 
-    // Subtle vertical & diagonal star rays
     const ray = (ang, len, wdt, a) => {
       ctx.save(); ctx.rotate(ang);
       const rg = ctx.createLinearGradient(-len, 0, len, 0);
       rg.addColorStop(0, 'rgba(255, 232, 174, 0)');
-      rg.addColorStop(0.5, 'rgba(255, 252, 236,' + (a * flare).toFixed(3) + ')');
+      rg.addColorStop(0.5, 'rgba(255, 252, 236,' + (a * f).toFixed(3) + ')');
       rg.addColorStop(1, 'rgba(255, 232, 174, 0)');
       ctx.fillStyle = rg;
       ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, -wdt); ctx.lineTo(len, 0); ctx.lineTo(0, wdt);
@@ -1277,18 +1412,17 @@
     ray(Math.PI / 4, R * 0.28, Math.max(0.8, R * 0.011), 0.45);
     ray(-Math.PI / 4, R * 0.28, Math.max(0.8, R * 0.011), 0.45);
 
-    // Blazing diamond-ring core bloom
     const blob = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.62);
-    blob.addColorStop(0, 'rgba(255, 255, 248,' + (0.98 * flare).toFixed(3) + ')');
-    blob.addColorStop(0.20, 'rgba(255, 242, 200,' + (0.70 * flare).toFixed(3) + ')');
-    blob.addColorStop(0.50, 'rgba(246, 192, 102,' + (0.24 * flare).toFixed(3) + ')');
+    blob.addColorStop(0, 'rgba(255, 255, 248,' + (0.98 * f).toFixed(3) + ')');
+    blob.addColorStop(0.20, 'rgba(255, 242, 200,' + (0.70 * f).toFixed(3) + ')');
+    blob.addColorStop(0.50, 'rgba(246, 192, 102,' + (0.24 * f).toFixed(3) + ')');
     blob.addColorStop(1, 'rgba(232, 162, 68, 0)');
     ctx.fillStyle = blob;
     ctx.beginPath(); ctx.arc(0, 0, R * 0.62, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  // ---------- original (Sergi Zal) visuals ----------
+  // ---------- original (Sergi Zal) visuals (continuous, no night > 0.5 hard cuts) ----------
   function rr(c, x, y, w, h, r) {
     c.beginPath();
     c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -1303,11 +1437,11 @@
     frame.addColorStop(0, rgba(mix([250, 249, 246], [58, 60, 72], night), 1));
     frame.addColorStop(0.5, rgba(mix([234, 232, 227], [38, 40, 49], night), 1));
     frame.addColorStop(1, rgba(mix([206, 202, 195], [24, 25, 32], night), 1));
-    ctx.shadowColor = night > 0.5 ? 'rgba(0,0,0,0.6)' : 'rgba(60,55,48,0.22)';
+    ctx.shadowColor = rgba(mix([60, 55, 48], [0, 0, 0], night), lerp(0.22, 0.60, night));
     ctx.shadowBlur = 28 * s; ctx.shadowOffsetY = 12 * s;
     ctx.fillStyle = frame; ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = night > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)';
+    ctx.strokeStyle = 'rgba(255,255,255,' + lerp(0.85, 0.08, night).toFixed(3) + ')';
     ctx.lineWidth = 1.2 * s; ctx.stroke();
 
     const ix = L.x + inset, iy = L.y + inset, iw = L.cw - inset * 2, ih = L.ch - inset * 2;
@@ -1318,8 +1452,9 @@
     groove.addColorStop(1, rgba(mix([222, 220, 215], [32, 34, 44], night), 1));
     ctx.fillStyle = groove; ctx.fill();
     ctx.save(); ctx.clip();
-    ctx.strokeStyle = night > 0.5 ? 'rgba(0,0,0,0.55)' : 'rgba(110,104,95,0.38)';
-    ctx.lineWidth = 8 * s; ctx.shadowColor = night > 0.5 ? 'rgba(0,0,0,0.7)' : 'rgba(90,85,78,0.35)';
+    ctx.strokeStyle = rgba(mix([110, 104, 95], [0, 0, 0], night), lerp(0.38, 0.55, night));
+    ctx.lineWidth = 8 * s;
+    ctx.shadowColor = rgba(mix([90, 85, 78], [0, 0, 0], night), lerp(0.35, 0.70, night));
     ctx.shadowBlur = 12 * s; ctx.shadowOffsetY = 4 * s;
     rr(ctx, ix - 2, iy - 2, iw + 4, ih + 4, ih / 2 + 2); ctx.stroke();
     ctx.shadowColor = 'transparent';
@@ -1332,11 +1467,11 @@
     ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(L.left, L.cy, wellR, 0, Math.PI * 2); ctx.fill();
 
     const sunAlpha = clamp(1 - smooth(0.68, 0.99, t) * 0.92, 0, 1);
-    if (sunAlpha > 0.01) {
+    if (sunAlpha > 0.005) {
       const sr = L.moonR * 0.88;
       const sg = ctx.createRadialGradient(L.right, L.cy, sr * 0.3, L.right, L.cy, sr * 1.85);
-      sg.addColorStop(0, 'rgba(255, 216, 128,' + (0.65 * sunAlpha) + ')');
-      sg.addColorStop(0.5, 'rgba(255, 178, 86,' + (0.24 * sunAlpha) + ')');
+      sg.addColorStop(0, 'rgba(255, 216, 128,' + (0.65 * sunAlpha).toFixed(3) + ')');
+      sg.addColorStop(0.5, 'rgba(255, 178, 86,' + (0.24 * sunAlpha).toFixed(3) + ')');
       sg.addColorStop(1, 'rgba(255, 160, 60, 0)');
       ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(L.right, L.cy, sr * 1.85, 0, Math.PI * 2); ctx.fill();
       const sd = ctx.createRadialGradient(L.right - sr * 0.15, L.cy - sr * 0.15, sr * 0.1, L.right, L.cy, sr);
@@ -1352,33 +1487,25 @@
   function drawOriginalMoon(L, night) {
     const r = L.moonR, dk = smooth(0.68, 0.98, t);
     ctx.save();
-    ctx.shadowColor = night > 0.5 ? 'rgba(0,0,0,0.65)' : 'rgba(60,54,46,0.34)';
+    ctx.shadowColor = rgba(mix([60, 54, 46], [0, 0, 0], night), lerp(0.34, 0.65, night));
     ctx.shadowBlur = 18 * L.s; ctx.shadowOffsetY = 8 * L.s;
     ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r, 0, Math.PI * 2);
-    ctx.fillStyle = dk > 0.5 ? '#161a24' : '#d2d0cc'; ctx.fill();
+    ctx.fillStyle = rgba(mix([210, 208, 204], [22, 26, 36], dk), 1); ctx.fill();
     ctx.shadowColor = 'transparent';
 
-    if (dk > 0.05) {
+    if (dk > 0.01) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const cg = ctx.createRadialGradient(L.moonX, L.moonY, r * 0.95, L.moonX, L.moonY, r * 1.55);
-      cg.addColorStop(0, 'rgba(255, 224, 166,' + (0.65 * dk) + ')');
-      cg.addColorStop(0.3, 'rgba(230, 178, 120,' + (0.24 * dk) + ')');
+      cg.addColorStop(0, 'rgba(255, 224, 166,' + (0.65 * dk).toFixed(3) + ')');
+      cg.addColorStop(0.3, 'rgba(230, 178, 120,' + (0.24 * dk).toFixed(3) + ')');
       cg.addColorStop(1, 'rgba(180, 160, 210, 0)');
       ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r * 1.55, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
+    updateMoonCanvas('sergi', t * MOON_ROT_MAX * 0.6, dk, 0, dk * clamp(vortex, 0, 1) * 0.8);
     ctx.beginPath(); ctx.arc(L.moonX, L.moonY, r, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(sergiLight, L.moonX - r, L.moonY - r, r * 2, r * 2);
-    if (dk > 0.001) {
-      ctx.globalAlpha = dk;
-      ctx.drawImage(sergiDark, L.moonX - r, L.moonY - r, r * 2, r * 2);
-      if (vortex > 0.05) {
-        ctx.globalAlpha = dk * clamp(vortex, 0, 1);
-        ctx.drawImage(sergiCrescent, L.moonX - r, L.moonY - r, r * 2, r * 2);
-      }
-      ctx.globalAlpha = 1;
-    }
+    ctx.drawImage(moonCanvas, L.moonX - r, L.moonY - r, r * 2, r * 2);
     ctx.restore();
   }
 
@@ -1395,12 +1522,16 @@
       drawCapsuleShadow(L, bgN);
       drawScene(L, scN);
       drawGlass(L, bgN);
-      drawRingBack(L, ring);
-      const morphK = smooth(0.08, 0.88, ring);
-      drawVortex(L, vortex * (1 - ring * 0.92), morphK);
+
+      const ringAlpha = smooth(0.50, 0.96, morph) * smooth(0.84, 0.99, t);
+      const vortexVis = vortex * (1 - smooth(0.76, 1.0, morph) * 0.97);
+
+      drawRingBack(L, ringAlpha);
+      drawVortex(L, vortexVis, morph);
       drawMoon(L, bgN);
-      drawRingHalf(L, true, ring);
-      drawGlint(L);
+      drawRingHalf(L, true, ringAlpha);
+      drawGlint(L, ringAlpha);
+      drawEntryFlare(L);
       drawGoldSpot(L);
       drawFlare(L);
     } else {
@@ -1411,7 +1542,7 @@
     const isDark = bgN > 0.55;
     document.body.classList.toggle('dark', isDark);
     document.body.style.background = isDark ? '#121622' : '#dbdddc';
-    canvas.setAttribute('aria-checked', settled > 0.5 ? 'true' : 'false');
+    canvas.setAttribute('aria-checked', goal === 'dark' ? 'true' : 'false');
   }
 
   function resize() {
@@ -1490,91 +1621,228 @@
     src.start(now);
   }
 
-  // ---------- state machine & animation ----------
-  function animateTo(target, dur, done) {
-    anim = { from: t, to: target, start: performance.now(), dur: reduceMotion.matches ? 1 : dur, done };
+
+  // ---------- smooth continuous state machine (no hard cuts, graceful mid-transition reversal) ----------
+  const easeOutCubic = (k) => 1 - Math.pow(1 - k, 3);
+  const slew = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+
+  function animateTo(target, dur, done, easeType) {
+    const dist = Math.abs(target - t);
+    const scaledDur = reduceMotion.matches ? 1 : Math.max(120, dur * Math.max(0.25, dist));
+    anim = {
+      from: t,
+      to: target,
+      start: performance.now(),
+      dur: scaledDur,
+      easeType: easeType || 'inOut',
+      done
+    };
   }
+
   function beginToDark() {
-    settled = 1; glintDone = false; glint = -1; flare = 0; goldSpot = 0; returnWarm = 0;
-    phase = 'toDark'; phaseT = 0;
+    goal = 'dark';
+    glintDone = false;
+    // Never hard-zero active effects; let update() smoothly decay returnFlare/goldSpot/returnWarm!
+    phase = 'toDark';
     swoosh();
-    animateTo(1, 900, () => { phase = 'vortex'; phaseT = 0; clickSound(); });
+    if (t >= 0.995) {
+      t = 1;
+      anim = null;
+      phase = 'vortexHold';
+      holdVortexT = 0;
+      clickSound();
+    } else {
+      animateTo(1, 1080, () => {
+        phase = 'vortexHold';
+        holdVortexT = 0;
+        clickSound();
+      }, 'inOut');
+    }
   }
+
   function beginToLight() {
-    settled = 0; glint = -1;
-    phase = 'unwind'; phaseT = 0;
+    goal = 'light';
+    // Short push in daytime: NO unwind/vortex/flare! Simply ease moon back to 0.
+    if (t < 0.52 && morph < 0.08 && vortex < 0.10) {
+      phase = 'shortReturn';
+      animateTo(0, 440, () => { phase = 'idle'; }, 'out');
+      return;
+    }
+    if (mode === 'original') {
+      phase = 'toLight';
+      swoosh();
+      animateTo(0, 880, () => { phase = 'idle'; }, 'inOut');
+      return;
+    }
+    // From dark/ring/vortex: unwind continuously from CURRENT morph/vortex/t
+    anim = null;
+    phase = 'unwind';
     swoosh();
   }
+
   function toggleFromClick() {
-    if (settled < 0.5 && phase !== 'toDark' && phase !== 'vortex' && phase !== 'form') beginToDark();
+    if (goal === 'light') beginToDark();
     else beginToLight();
   }
 
   function update(dt) {
     time += dt;
-    phaseT += dt;
     if (anim) {
       const k = clamp((performance.now() - anim.start) / anim.dur, 0, 1);
-      t = lerp(anim.from, anim.to, ease(k));
-      if (k >= 1) { const done = anim.done; anim = null; if (done) done(); }
+      const ek = anim.easeType === 'out' ? easeOutCubic(k) : ease(k);
+      t = lerp(anim.from, anim.to, ek);
+      if (k >= 1) {
+        const done = anim.done;
+        anim = null;
+        if (done) done();
+      }
     }
-    if (!dragging) {
-      if (phase === 'toDark' && t > 0.80) vortex = Math.max(vortex, smooth(0.80, 1, t));
-      if (phase === 'vortex') {
-        vortex = 1;
-        if (phaseT > 0.85) { phase = 'form'; phaseT = 0; }
-      }
-      if (phase === 'form') {
-        if (mode === 'variant') ring = ease(clamp(phaseT / 0.9, 0, 1));
-        vortex = 1 - ring * 0.15;
-        if (phaseT > 0.95) {
-          ring = mode === 'variant' ? 1 : 0;
-          vortex = mode === 'variant' ? 0.06 : 0;
-          phase = 'glint'; phaseT = 0;
-        }
-      }
-      if (phase === 'glint') {
-        if (mode === 'variant' && !glintDone) {
-          glint = clamp(phaseT / 0.55, 0, 1);
-          if (phaseT > 0.60) { glint = -1; glintDone = true; phase = 'idle'; vortex = 0; }
-        } else {
-          if (mode === 'original') vortex = Math.max(0, 1 - phaseT / 0.9);
-          if (phaseT > 0.9 || mode === 'variant') {
-            phase = 'idle';
-            if (mode === 'original' && phaseT > 0.9) vortex = 0;
-          }
-        }
-      }
-      if (phase === 'unwind') {
-        if (mode === 'variant') {
-          ring = 1 - ease(clamp(phaseT / 0.85, 0, 1));
-          vortex = smooth(0, 0.35, phaseT) * (1 - smooth(0.95, 1.35, phaseT));
-          goldSpot = smooth(0.18, 0.55, phaseT);
-          flare = smooth(0.32, 0.72, phaseT);
-          returnWarm = smooth(0.15, 0.65, phaseT);
-        }
-        if (phaseT > (mode === 'variant' ? 0.9 : 0.05)) {
-          phase = 'toLight';
-          animateTo(0, 850, () => {
-            phase = 'idle'; vortex = 0; goldSpot = 0; flare = 0; ring = 0; returnWarm = 0;
-          });
-        }
-      }
-      if (phase === 'toLight') {
-        flare = mode === 'variant' ? Math.sin(clamp((0.98 - t) / 0.65, 0, 1) * Math.PI) : 0;
-        vortex = mode === 'variant' ? Math.pow(t, 1.4) * 0.65 : Math.sin(t * Math.PI) * 0.8;
-        goldSpot *= 0.95;
-        returnWarm = clamp(t * 1.1, 0, 1);
-      }
-    } else if (mode === 'variant') {
-      if (settled > 0.5) ring = smooth(0.7, 0.98, t);
-    }
-    if (phase === 'idle' && settled > 0.5 && mode === 'variant' && t > 0.98) ring = Math.max(ring, 1);
-    if (phase === 'idle' && settled < 0.5 && !dragging) { ring = 0; returnWarm = 0; }
 
-    const targetDark = mode === 'original' ? (settled > 0.5 ? 1 : 0) : 0;
-    origDark += (targetDark - origDark) * Math.min(1, dt * 4.5);
-    if (Math.abs(targetDark - origDark) < 0.002) origDark = targetDark;
+    if (dragging) {
+      // Smoothly decay transient flares & glint while user manually scrubs
+      entryFlare = slew(entryFlare, 0, 7, dt);
+      returnFlare = slew(returnFlare, 0, 7, dt);
+      goldSpot = slew(goldSpot, 0, 7, dt);
+      returnWarm = slew(returnWarm, 0, 6, dt);
+      if (glint >= 0) { glint += dt * 2.2; if (glint > 1) glint = -1; }
+
+      if (mode === 'variant') {
+        if (dragStartedDark) {
+          // Scrubbing left out of ring: ring gently loosens into vortex then fades as moon leaves totality
+          const targetMorph = smooth(0.84, 0.99, t);
+          morph = slew(morph, targetMorph, 9, dt);
+          const targetVortex = smooth(0.55, 0.94, t) * (1 - smooth(0.95, 1.0, t) * 0.65);
+          vortex = slew(vortex, targetVortex, 8, dt);
+        } else {
+          morph = slew(morph, 0, 8, dt);
+          const targetVortex = smooth(0.84, 1.0, t) * 0.72;
+          vortex = slew(vortex, targetVortex, 8, dt);
+        }
+      } else {
+        vortex = slew(vortex, smooth(0.82, 1.0, t) * 0.75, 8, dt);
+      }
+    } else if (phase !== 'hold') {
+      if (phase === 'toDark') {
+        // Gracefully fade out any leftover return effects if user reversed mid-return
+        returnFlare = slew(returnFlare, 0, 8, dt);
+        goldSpot = slew(goldSpot, 0, 8, dt);
+        returnWarm = slew(returnWarm, 0, 6, dt);
+        morph = slew(morph, 0, 5, dt);
+        if (glint >= 0) { glint += dt * 2.5; if (glint > 1) glint = -1; }
+
+        // Entry diamond-ring flare rises smoothly right before totality (t: 0.88 -> 1.0)
+        const targetEntry = mode === 'variant' ? smooth(0.88, 0.995, t) : 0;
+        entryFlare = slew(entryFlare, targetEntry, 14, dt);
+        // Vortex ramps smoothly as moon locks over sun
+        const targetVortex = smooth(0.82, 1.0, t);
+        vortex = slew(vortex, Math.max(vortex, targetVortex), 10, dt);
+      } else if (phase === 'vortexHold') {
+        holdVortexT += dt;
+        returnFlare = slew(returnFlare, 0, 8, dt);
+        goldSpot = slew(goldSpot, 0, 8, dt);
+        returnWarm = slew(returnWarm, 0, 6, dt);
+        vortex = slew(vortex, 1, 8, dt);
+        morph = slew(morph, 0, 5, dt);
+        // Entry flare peaks right at totality then decays smoothly over ~0.38s
+        const entryTarget = holdVortexT < 0.10 ? 1 : 0;
+        entryFlare = slew(entryFlare, entryTarget, holdVortexT < 0.10 ? 14 : 6.5, dt);
+
+        if (holdVortexT >= (mode === 'variant' ? 0.52 : 0.75)) {
+          phase = mode === 'variant' ? 'morphToRing' : 'origFade';
+        }
+      } else if (phase === 'morphToRing') {
+        entryFlare = slew(entryFlare, 0, 7, dt);
+        returnFlare = slew(returnFlare, 0, 8, dt);
+        goldSpot = slew(goldSpot, 0, 8, dt);
+        returnWarm = slew(returnWarm, 0, 6, dt);
+        // Smooth ~1.75s morph from warm gold vortex -> cyan stream -> Saturn ring (matches video 2.3s-4.2s)
+        // Rate eases smoothly at both ends via sinusoidal speed profile
+        const speed = 0.57 * (0.45 + 0.85 * Math.sin(clamp(morph, 0.02, 0.98) * Math.PI));
+        morph = Math.min(1, morph + dt * speed);
+        // Keep vortex alive until particles have fully landed on the ring (draw() cross-fades seamlessly)
+        vortex = slew(vortex, 1, 5, dt);
+        if (morph >= 0.998) {
+          morph = 1;
+          glintTimer = 0;
+          phase = 'glintWait';
+        }
+      } else if (phase === 'glintWait') {
+        entryFlare = slew(entryFlare, 0, 7, dt);
+        glintTimer += dt;
+        if (glintTimer >= 0.22) {
+          glint = 0;
+          phase = 'glint';
+        }
+      } else if (phase === 'glint') {
+        glint += dt / 0.68; // ~0.68s glide across full front arc (matches video 4.60s-5.25s)
+        if (glint >= 1) {
+          glint = -1;
+          glintDone = true;
+          phase = 'idle';
+        }
+      } else if (phase === 'origFade') {
+        vortex = Math.max(0, vortex - dt / 0.85);
+        if (vortex <= 0.002) { vortex = 0; phase = 'idle'; }
+      } else if (phase === 'unwind') {
+        entryFlare = slew(entryFlare, 0, 9, dt);
+        if (glint >= 0) { glint += dt * 2.5; if (glint > 1) glint = -1; }
+        // Ring smoothly unwinds back into cyan streams -> warm gold vortex over ~1.05s (matches video 6.1s-7.2s)
+        const unwindSpeed = 0.95 * (0.55 + 0.70 * Math.sin(clamp(morph, 0.04, 0.96) * Math.PI));
+        morph = Math.max(0, morph - dt * unwindSpeed);
+        vortex = slew(vortex, 1, 6, dt);
+        // As ring finishes unwinding into warm gold vortex, bottom-right diamond flare & warm dusk bloom smoothly
+        const flareTarget = smooth(0.55, 0.05, morph);
+        goldSpot = slew(goldSpot, flareTarget, 7, dt);
+        returnFlare = slew(returnFlare, smooth(0.42, 0.02, morph), 7, dt);
+        returnWarm = slew(returnWarm, smooth(0.65, 0.05, morph), 6, dt);
+
+        if (morph <= 0.025) {
+          morph = 0;
+          phase = 'toLight';
+          animateTo(0, 980, () => {
+            phase = 'idle';
+          }, 'inOut');
+        }
+      } else if (phase === 'toLight') {
+        entryFlare = slew(entryFlare, 0, 9, dt);
+        morph = slew(morph, 0, 10, dt);
+        if (mode === 'variant') {
+          // CONTINUOUS handoff from unwind peak (~1.0 at t=1) down to 0 as moon slides left! ZERO JUMP!
+          const fTarget = smooth(0.42, 0.96, t);
+          const gTarget = smooth(0.48, 0.98, t);
+          const vTarget = smooth(0.28, 0.98, t);
+          const wTarget = smooth(0.18, 0.92, t);
+          returnFlare = slew(returnFlare, fTarget, 9, dt);
+          goldSpot = slew(goldSpot, gTarget, 9, dt);
+          vortex = slew(vortex, vTarget, 8, dt);
+          returnWarm = slew(returnWarm, wTarget, 7, dt);
+        } else {
+          vortex = slew(vortex, Math.sin(t * Math.PI) * 0.8, 10, dt);
+        }
+      } else if (phase === 'shortReturn') {
+        entryFlare = slew(entryFlare, 0, 9, dt);
+        returnFlare = slew(returnFlare, 0, 9, dt);
+        goldSpot = slew(goldSpot, 0, 9, dt);
+        returnWarm = slew(returnWarm, 0, 9, dt);
+        vortex = slew(vortex, 0, 9, dt);
+        morph = slew(morph, 0, 9, dt);
+      } else if (phase === 'idle') {
+        entryFlare = slew(entryFlare, 0, 8, dt);
+        returnFlare = slew(returnFlare, 0, 8, dt);
+        goldSpot = slew(goldSpot, 0, 8, dt);
+        returnWarm = slew(returnWarm, 0, 6, dt);
+        if (goal === 'dark' && mode === 'variant' && t > 0.98) {
+          morph = slew(morph, 1, 6, dt);
+        } else {
+          morph = slew(morph, 0, 8, dt);
+          vortex = slew(vortex, 0, 8, dt);
+        }
+      }
+    }
+
+    const targetDark = mode === 'original' ? (goal === 'dark' ? 1 : 0) : 0;
+    origDark = slew(origDark, targetDark, 4.5, dt);
+    if (Math.abs(targetDark - origDark) < 0.001) origDark = targetDark;
   }
 
   let last = performance.now();
@@ -1593,6 +1861,7 @@
     if (!hit) return;
     dragging = true; dragMoved = false; pointerId = e.pointerId;
     startX = e.clientX; startT = t; anim = null;
+    dragStartedDark = goal === 'dark' || t > 0.7;
     canvas.setPointerCapture(e.pointerId);
     canvas.focus({ preventScroll: true });
   });
@@ -1604,7 +1873,6 @@
     if (dragMoved) {
       t = clamp(startT + dx / Math.max(1, L.right - L.left), 0, 1);
       phase = 'idle';
-      vortex = smooth(0.84, 1, t) * 0.65;
     }
   });
   function endDrag(e) {
@@ -1628,6 +1896,7 @@
     modeOriginal.setAttribute('aria-pressed', mode === 'original' ? 'true' : 'false');
     sceneKey = '';
     ringSpriteKey = '';
+    lastMoonKey = '';
     draw();
   }
   modeVariant.addEventListener('click', () => setMode('variant'));
@@ -1648,24 +1917,25 @@
   requestAnimationFrame(frame);
 
   window.__whisper = {
-    setT(v) { t = clamp(v, 0, 1); },
-    setFx(v, r, g, f, gold, warm) {
-      vortex = v; ring = r; glint = g; flare = f; goldSpot = gold;
-      if (warm !== undefined) returnWarm = warm;
+    getState() {
+      return { t, goal, phase, vortex, morph, entryFlare, returnFlare, goldSpot, returnWarm, glint, moonRotDeg: t * MOON_ROT_MAX * 180 / Math.PI };
     },
-    setSettled(v) { settled = v; },
+    triggerDark: beginToDark,
+    triggerLight: beginToLight,
+    setT(v) { t = clamp(v, 0, 1); },
     setMode,
     snap(state) {
-      anim = null; dragging = false; returnWarm = 0;
-      if (state === 'light') { t = 0; settled = 0; vortex = 0; ring = 0; glint = -1; flare = 0; goldSpot = 0; phase = 'idle'; }
-      if (state === 'move') { t = 0.48; settled = 0; vortex = 0; ring = 0; glint = -1; flare = 0; goldSpot = 0; phase = 'idle'; }
-      if (state === 'dusk') { t = 0.80; settled = 0; vortex = 0; ring = 0; glint = -1; flare = 0; goldSpot = 0; phase = 'idle'; }
-      if (state === 'vortex') { t = 1; settled = 1; vortex = 1; ring = 0; glint = -1; flare = 0; goldSpot = 0; phase = 'hold'; }
-      if (state === 'form') { t = 1; settled = 1; vortex = 0.55; ring = 0.50; glint = -1; flare = 0; goldSpot = 0; phase = 'hold'; }
-      if (state === 'ring') { t = 1; settled = 1; vortex = 0; ring = 1; glint = -1; flare = 0; goldSpot = 0; phase = 'idle'; }
-      if (state === 'glint') { t = 1; settled = 1; vortex = 0; ring = 1; glint = 0.50; flare = 0; goldSpot = 0; phase = 'hold'; }
-      if (state === 'return') { t = 0.98; settled = 1; vortex = 0.92; ring = 0.04; glint = -1; flare = 0.95; goldSpot = 0.92; returnWarm = 0.92; phase = 'hold'; }
-      origDark = settled;
+      anim = null; dragging = false; returnWarm = 0; entryFlare = 0; returnFlare = 0; goldSpot = 0; glint = -1;
+      if (state === 'light') { t = 0; goal = 'light'; vortex = 0; morph = 0; phase = 'idle'; }
+      if (state === 'move') { t = 0.48; goal = 'light'; vortex = 0; morph = 0; phase = 'hold'; }
+      if (state === 'dusk') { t = 0.78; goal = 'light'; vortex = 0; morph = 0; phase = 'hold'; }
+      if (state === 'entry') { t = 1; goal = 'dark'; vortex = 0.85; morph = 0; entryFlare = 0.95; phase = 'hold'; }
+      if (state === 'vortex') { t = 1; goal = 'dark'; vortex = 1; morph = 0; phase = 'hold'; }
+      if (state === 'form') { t = 1; goal = 'dark'; vortex = 1; morph = 0.55; phase = 'hold'; }
+      if (state === 'ring') { t = 1; goal = 'dark'; vortex = 1; morph = 1; phase = 'idle'; }
+      if (state === 'glint') { t = 1; goal = 'dark'; vortex = 1; morph = 1; glint = 0.45; phase = 'hold'; }
+      if (state === 'return') { t = 0.96; goal = 'light'; vortex = 0.95; morph = 0.04; returnFlare = 0.95; goldSpot = 0.92; returnWarm = 0.92; phase = 'hold'; }
+      origDark = goal === 'dark' ? 1 : 0;
       draw();
     }
   };
